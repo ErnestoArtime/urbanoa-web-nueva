@@ -1,0 +1,10 @@
+@if (versionCheck.updateAvailable() && connectivity.online()) {
+  <div class="version-notice">
+    <span role="status">{{ 'versionUpdate.available' | translate }}</span>
+    <div class="version-notice-actions">
+      <button type="button" class="version-notice-reload" (click)="versionCheck.reload()">{{ 'versionUpdate.reload' | translate }}</button>
+      <button type="button" (click)="versionCheck.dismiss()">{{ 'common.close' | translate }}</button>
+    </div>
+  </div>
+}
+<router-outlet></router-outlet>

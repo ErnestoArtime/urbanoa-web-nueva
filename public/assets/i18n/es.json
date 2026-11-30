@@ -698,6 +698,8 @@
   "errors.network": "No se pudo conectar con el servidor. Revisa tu conexión.",
   "connectivity.offline": "Sin conexión. Revisa tu wifi, datos o VPN.",
   "connectivity.checking": "Comprobando…",
+  "versionUpdate.available": "Hay una nueva versión de ArinPark.",
+  "versionUpdate.reload": "Actualizar página",
   "errors.unauthorized": "No tienes permiso para realizar esta acción",
   "errors.invalidCode": "Los datos enviados no son válidos",
   "errors.conflict": "La operación no se pudo completar por un conflicto de datos",

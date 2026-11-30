@@ -730,6 +730,8 @@
   "account.taxData.nifInvalid": "eu_Introduce un NIF válido.",
   "connectivity.offline": "eu_Sin conexión. Revisa tu wifi, datos o VPN.",
   "connectivity.checking": "eu_Comprobando…",
+  "versionUpdate.available": "eu_Hay una nueva versión de ArinPark.",
+  "versionUpdate.reload": "eu_Actualizar página",
   "account.taxData.none": "eu_Ninguna",
   "account.incompleteData": "eu_Datos incompletos"
 }
