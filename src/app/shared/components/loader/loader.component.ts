@@ -2,6 +2,33 @@ import { isPlatformBrowser } from '@angular/common';
 import { AfterViewInit, Component, ElementRef, OnDestroy, PLATFORM_ID, ViewChild, effect, inject, input, signal } from '@angular/core';
 import type { AnimationItem } from 'lottie-web';
 
+type LottieLibrary = { loadAnimation: (params: Record<string, unknown>) => AnimationItem };
+
+let lottieLibrary: Promise<LottieLibrary> | null = null;
+const animationSources = new Map<string, Promise<unknown>>();
+
+function loadLottieLibrary(): Promise<LottieLibrary> {
+  lottieLibrary ??= import('lottie-web/build/player/lottie_light').then((module) => {
+    const lottie = ((module as unknown as { default?: LottieLibrary }).default ?? module) as LottieLibrary;
+    if (!lottie?.loadAnimation) throw new Error('Lottie unavailable');
+    return lottie;
+  });
+  return lottieLibrary;
+}
+
+function loadAnimationSource(src: string): Promise<unknown> {
+  let source = animationSources.get(src);
+  if (!source) {
+    source = fetch(src).then((response) => {
+      if (!response.ok) throw new Error('Animation asset not found');
+      return response.json() as Promise<unknown>;
+    });
+    animationSources.set(src, source);
+    source.catch(() => animationSources.delete(src));
+  }
+  return source;
+}
+
 @Component({
   selector: 'app-loader',
   template: `
@@ -36,8 +63,8 @@ export class LoaderComponent implements AfterViewInit, OnDestroy {
   @ViewChild('lottieHost', { static: false }) private readonly lottieHost?: ElementRef<HTMLElement>;
   private readonly platformId = inject(PLATFORM_ID);
   private lottieAnimation?: AnimationItem;
-  private readonly abortController = new AbortController();
   private destroyed = false;
+  private started = false;
   private motionPreference?: MediaQueryList;
   private readonly onMotionChange = () => this.updatePlayback();
   readonly animationFailed = signal(false);
@@ -53,63 +80,48 @@ export class LoaderComponent implements AfterViewInit, OnDestroy {
     effect(() => {
       if (!isPlatformBrowser(this.platformId)) return;
       const visible = this.visible();
+      this.startWhenVisible(visible);
       this.updatePlayback(visible);
     });
   }
 
   ngAfterViewInit(): void {
-    if (!isPlatformBrowser(this.platformId)) return;
-    if (!this.useApkAnimation()) return;
-    if (!this.lottieHost) return;
+    this.startWhenVisible(this.visible());
+  }
+
+  private startWhenVisible(visible: boolean): void {
+    if (!isPlatformBrowser(this.platformId) || !visible || this.started) return;
+    if (!this.useApkAnimation() || !this.lottieHost) return;
+    this.started = true;
     this.motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
     this.motionPreference.addEventListener('change', this.onMotionChange);
 
-    void import('lottie-web')
-      .then((lottieModule) => {
+    const src = this.animationSrc();
+    void Promise.all([loadLottieLibrary(), loadAnimationSource(src)])
+      .then(([lottie, source]) => {
         if (this.destroyed) return;
-        const lottie =
-          (lottieModule as { default?: { loadAnimation?: (...args: unknown[]) => unknown } }).default ??
-          (lottieModule as unknown as { loadAnimation?: (...args: unknown[]) => unknown });
-        if (!lottie?.loadAnimation) {
-          this.animationFailed.set(true);
-          this.animationReady.set(false);
-          return;
-        }
+        const animationData = structuredClone(source);
+        this.tintAnimationData(animationData);
+        this.lottieAnimation = lottie.loadAnimation({
+          container: this.lottieHost!.nativeElement,
+          renderer: 'svg',
+          loop: true,
+          autoplay: false,
+          animationData,
+          rendererSettings: {
+            preserveAspectRatio: 'xMidYMid meet',
+          },
+        }) as AnimationItem;
 
-        void fetch(this.animationSrc(), { signal: this.abortController.signal })
-          .then((response) => {
-            if (!response.ok) throw new Error('Animation asset not found');
-            return response.json();
-          })
-          .then((animationData: unknown) => {
-            if (this.destroyed) return;
-            this.tintAnimationData(animationData);
-            this.lottieAnimation = (lottie as { loadAnimation: (...args: unknown[]) => unknown }).loadAnimation({
-              container: this.lottieHost!.nativeElement,
-              renderer: 'svg',
-              loop: true,
-              autoplay: false,
-              animationData,
-              rendererSettings: {
-                preserveAspectRatio: 'xMidYMid meet',
-              },
-            }) as AnimationItem;
-
-            this.lottieAnimation.addEventListener('DOMLoaded', () => {
-              if (this.destroyed) return;
-              this.lottieAnimation?.setSpeed(0.75);
-              this.animationReady.set(true);
-              this.updatePlayback();
-            });
-            this.lottieAnimation.addEventListener('data_failed', () => {
-              if (!this.destroyed) this.animationFailed.set(true);
-            });
-          })
-          .catch(() => {
-            if (this.destroyed) return;
-            this.animationFailed.set(true);
-            this.animationReady.set(false);
-          });
+        this.lottieAnimation.addEventListener('DOMLoaded', () => {
+          if (this.destroyed) return;
+          this.lottieAnimation?.setSpeed(0.75);
+          this.animationReady.set(true);
+          this.updatePlayback();
+        });
+        this.lottieAnimation.addEventListener('data_failed', () => {
+          if (!this.destroyed) this.animationFailed.set(true);
+        });
       })
       .catch(() => {
         if (this.destroyed) return;
@@ -120,7 +132,6 @@ export class LoaderComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
-    this.abortController.abort();
     this.motionPreference?.removeEventListener('change', this.onMotionChange);
     this.lottieAnimation?.destroy();
     this.lottieAnimation = undefined;
