@@ -1,3 +1,4 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
 import { TranslationService } from '../../../core/services/translation.service';
 import { Component, inject, signal } from '@angular/core';
@@ -9,7 +10,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
 @Component({
   selector: 'app-reset-password',
-  imports: [AppIconComponent, ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [OpsErrorModalComponent, AppIconComponent, ReactiveFormsModule, RouterLink, TranslatePipe],
   template: `
     <main class="auth-page auth-page-centered">
       <section class="auth-panel" aria-labelledby="reset-password-title">
@@ -33,7 +34,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
             }
           </div>
           @if (errorKey()) {
-            <p class="form-error auth-flow-status" role="alert">{{ errorKey() }}</p>
+            <app-ops-error-modal [message]="errorKey()" (closed)="errorKey.set('')" />
           }
           <button type="submit" class="btn btn-primary btn-block" [disabled]="submitting()">
             {{ (submitting() ? 'auth.reset.sending' : 'auth.reset.generateCode') | translate }}

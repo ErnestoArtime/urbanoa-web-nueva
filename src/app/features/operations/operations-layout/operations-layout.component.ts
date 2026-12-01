@@ -1,7 +1,7 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
 import { joinParts } from '../../../shared/utils/join-parts';
 import { apiErrorMessage } from '../../../core/http/api-error-key';
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
 import { formatEuro } from '../../../core/utils/euro-format';
 import { EuroPipe } from '../../../shared/pipes/euro.pipe';
 import { RuntimeStyleDirective } from '../../../shared/directives/runtime-style.directive';
@@ -33,8 +33,8 @@ import { TranslationService } from '../../../core/services/translation.service';
 @Component({
   selector: 'app-operations-layout',
   imports: [
+    OpsErrorModalComponent,
     AppIconComponent,
-    ApiErrorPipe,
     EuroPipe,
     RuntimeStyleDirective,
     RouterLink,
@@ -171,7 +171,11 @@ import { TranslationService } from '../../../core/services/translation.service';
             } @else if (historyStatus() === 'error') {
               <li class="list-item history-empty">
                 <div class="operations-error">
-                  <span role="alert">{{ historyError() | apiError: 'ops.loadError' }}</span>
+                  <app-ops-error-modal
+                    [error]="historyError()"
+                    fallbackKey="ops.loadError"
+                    [suspended]="unparkQuerying() || confirmUnpark() || unparked() || !!unparkError()"
+                  />
                   <button type="button" class="btn btn-secondary" (click)="retryHistory()">{{ 'common.retry' | translate }}</button>
                 </div>
               </li>
@@ -243,7 +247,11 @@ import { TranslationService } from '../../../core/services/translation.service';
                 <li class="list-item history-empty">
                   @if (historyStatus() === 'idle' && operationsSource() === 'error') {
                     <div class="operations-error">
-                      <span>{{ errorForDisplay() | apiError: 'ops.loadError' }}</span>
+                      <app-ops-error-modal
+                        [error]="errorForDisplay()"
+                        fallbackKey="ops.loadError"
+                        [suspended]="unparkQuerying() || confirmUnpark() || unparked() || !!unparkError()"
+                      />
                       <button type="button" class="btn btn-secondary" (click)="retryOperations()">{{ 'common.retry' | translate }}</button>
                     </div>
                   } @else {

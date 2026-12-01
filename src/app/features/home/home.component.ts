@@ -1,7 +1,6 @@
-import { ApiErrorPipe } from '../../shared/pipes/api-error.pipe';
 import { apiErrorMessage } from '../../core/http/api-error-key';
 import { formatEuro } from '../../core/utils/euro-format';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { WalletService } from '../../core/services/wallet.service';
@@ -24,10 +23,14 @@ import { DashboardApiService } from '../../core/services/dashboard-api.service';
 import { ParkingFlowStore } from '../parking/parking-flow.store';
 import { TranslationService } from '../../core/services/translation.service';
 
+interface HomeLoadError {
+  error: unknown;
+  fallbackKey: string;
+}
+
 @Component({
   selector: 'app-home',
   imports: [
-    ApiErrorPipe,
     TranslatePipe,
     RouterLink,
     ParkingTicketCardComponent,
@@ -118,23 +121,15 @@ import { TranslationService } from '../../core/services/translation.service';
                 <a routerLink="/app/parking" class="btn btn-primary btn-block mt-2">{{ 'parking.title' | translate }}</a>
               </div>
             }
-            @if (operationError(); as error) {
-              <p class="data-notice" role="alert">{{ error | apiError: 'ops.loadError' }}</p>
-            }
             <app-recent-operations-card [operations]="recentOps()" (viewAll)="onViewAll()" />
           </div>
 
           <div class="dashboard-col-right">
-            <app-vehicle-summary-card
-              [vehicle]="vehicle()"
-              [unavailable]="vehicleLoadFailed()"
-              [responseError]="vehicleErrorForDisplay()"
-            />
+            <app-vehicle-summary-card [vehicle]="vehicle()" [unavailable]="vehicleLoadFailed()" />
             <app-wallet-summary-card
               [balance]="walletService.balance()"
               [balanceAvailable]="walletService.balanceAvailable()"
-              [balanceError]="!walletService.balanceAvailable() && !!walletService.lastError()"
-              [responseError]="walletService.responseError()"
+              [balanceError]="walletLoadFailed()"
               [mainCard]="walletService.mainCard"
               [hasCards]="walletService.cards().length > 0"
               (recharge)="onRecharge()"
@@ -143,6 +138,15 @@ import { TranslationService } from '../../core/services/translation.service';
             <app-profile-progress-card />
           </div>
         </div>
+      }
+      @if (!initialLoading() && !unparkQuerying() && !confirmUnpark() && !unparked() && !unparkError() && loadErrorMessage(); as message) {
+        <app-result-modal
+          type="error"
+          [title]="'ops.fineDetail.errorTitle' | translate"
+          [message]="message"
+          [primaryText]="'common.accept' | translate"
+          (primaryAction)="pendingLoadErrors.set([])"
+        />
       }
       @if (unparked()) {
         <app-result-modal
@@ -184,14 +188,6 @@ import { TranslationService } from '../../core/services/translation.service';
   styleUrl: './home.component.css',
 })
 export class HomeComponent {
-  operationError(): unknown {
-    return this.operationsService.responseError?.();
-  }
-
-  vehicleErrorForDisplay(): unknown {
-    return this.vehicleService.lastError?.();
-  }
-
   readonly formatEuro = formatEuro;
   private readonly router = inject(Router);
   readonly walletService = inject(WalletService);
@@ -209,6 +205,32 @@ export class HomeComponent {
   readonly unparkError = this.parkingSessionService.unparkError;
   readonly vehicle = this.vehicleService.mainVehicle;
   readonly vehicleLoadFailed = computed(() => this.vehicleService.source?.() === 'error');
+  readonly walletLoadFailed = computed(() => !this.walletService.balanceAvailable() && !!this.walletService.lastError());
+  private readonly loadErrors = computed(() => {
+    const errors: HomeLoadError[] = [];
+    const operationsError = this.operationsService.responseError?.();
+    if (operationsError) errors.push({ error: operationsError, fallbackKey: 'ops.loadError' });
+    if (!this.vehicle() && this.vehicleLoadFailed()) {
+      errors.push({ error: this.vehicleService.lastError?.(), fallbackKey: 'errors.server' });
+    }
+    if (this.walletLoadFailed()) {
+      errors.push({ error: this.walletService.responseError(), fallbackKey: 'account.paymentMethods.loadError' });
+    }
+    return errors;
+  });
+  readonly pendingLoadErrors = linkedSignal<HomeLoadError[], HomeLoadError[]>({
+    source: this.loadErrors,
+    computation: (errors, previous) =>
+      errors.filter(({ error, fallbackKey }) => {
+        const matches = (item: HomeLoadError) => item.error === error && item.fallbackKey === fallbackKey;
+        return !previous?.source.some(matches) || previous.value.some(matches);
+      }),
+  });
+  readonly loadErrorMessage = computed(() =>
+    [...new Set(this.pendingLoadErrors().map(({ error, fallbackKey }) => apiErrorMessage(error, this.translations, {}, fallbackKey)))].join(
+      '\n',
+    ),
+  );
   readonly recentOps = computed(() => {
     const list = this.operationsService
       .operations()

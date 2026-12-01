@@ -1,6 +1,7 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { OpsApiError } from '../../../core/api/ops-api.types';
 import { TranslationService } from '../../../core/services/translation.service';
 import { MainCard, WalletService } from '../../../core/services/wallet.service';
 import { PaymentAddComponent } from './payment-add.component';
@@ -8,7 +9,7 @@ import { PaymentAddComponent } from './payment-add.component';
 describe('PaymentAddComponent card confirmation', () => {
   const card = (id: string): MainCard => ({ id, brand: 'Visa', last4: '1234', expiryDate: '12/30', cardholderName: '' });
 
-  async function setup() {
+  async function setup(realTemplate = false) {
     const wallet = {
       load: jasmine.createSpy('load').and.resolveTo(),
       responseError: () => null,
@@ -22,10 +23,12 @@ describe('PaymentAddComponent card confirmation', () => {
         provideZonelessChangeDetection(),
         provideRouter([]),
         { provide: WalletService, useValue: wallet },
-        { provide: TranslationService, useValue: { translate: (key: string) => key } },
+        { provide: TranslationService, useValue: { currentLang$: () => 'es', translate: (key: string) => key } },
       ],
     });
-    TestBed.overrideComponent(PaymentAddComponent, { set: { template: '<iframe #paymentFrame title="Test"></iframe>' } });
+    if (!realTemplate) {
+      TestBed.overrideComponent(PaymentAddComponent, { set: { template: '<iframe #paymentFrame title="Test"></iframe>' } });
+    }
     const fixture = TestBed.createComponent(PaymentAddComponent);
     await fixture.whenStable();
     const frame = fixture.nativeElement.querySelector('iframe') as HTMLIFrameElement;
@@ -34,6 +37,43 @@ describe('PaymentAddComponent card confirmation', () => {
     };
     return { wallet, fixture, message };
   }
+
+  it('shows the OPS error only in the result dialog and keeps the retry action after dismissal', async () => {
+    const { wallet, fixture } = await setup(true);
+    const root = fixture.nativeElement as HTMLElement;
+    const makeError = () =>
+      new OpsApiError('backend', 'CreatePaymentMethodFormAPI', 'Error genérico', 200, {
+        code: -9,
+        type: 2,
+        message_ES: 'Error genérico',
+      });
+    wallet.loadPaymentMethodForm.and.callFake(async () => {
+      throw makeError();
+    });
+    await fixture.componentInstance.loadForm();
+    await fixture.whenStable();
+
+    const dialog = () => root.querySelector<HTMLElement>('[role="dialog"]');
+    const retry = () => root.querySelector<HTMLButtonElement>('.state button.btn-primary');
+    expect(dialog()?.querySelector('.result-message')?.textContent?.trim()).toBe('Error genérico');
+    expect(retry()?.textContent?.trim()).toBe('common.retry');
+    dialog()?.querySelector('button')?.click();
+    await fixture.whenStable();
+    expect(dialog()).toBeNull();
+    expect(root.textContent).not.toContain('Error genérico');
+
+    retry()?.click();
+    await fixture.whenStable();
+    expect(dialog()?.querySelector('.result-message')?.textContent?.trim()).toBe('Error genérico');
+
+    dialog()?.querySelector('button')?.click();
+    wallet.loadPaymentMethodForm.and.resolveTo('<html></html>');
+    retry()?.click();
+    await fixture.whenStable();
+    expect(dialog()).toBeNull();
+    expect(root.querySelector('iframe')).not.toBeNull();
+    expect(wallet.loadPaymentMethodForm).toHaveBeenCalledTimes(4);
+  });
 
   it('requires the expected origin and the actual payment iframe as source', async () => {
     const { wallet, fixture, message } = await setup();

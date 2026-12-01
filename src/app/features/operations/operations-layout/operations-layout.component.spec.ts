@@ -74,7 +74,12 @@ describe('OperationsLayoutComponent', () => {
     await Promise.resolve();
     await fixture.whenStable();
     expect(skeleton()).toBeNull();
-    const retry = view.querySelector<HTMLButtonElement>('.history-list button')!;
+    const dialog = view.querySelector<HTMLElement>('[role="dialog"]');
+    expect(dialog?.querySelector('.result-message')?.textContent?.trim()).toBe('ops.loadError');
+    dialog?.querySelector('button')?.click();
+    await fixture.whenStable();
+    expect(view.querySelector('[role="dialog"]')).toBeNull();
+    const retry = view.querySelector<HTMLButtonElement>('.operations-error > button')!;
     expect(retry.textContent?.trim()).toBe('common.retry');
     const failedQuery = api.post.calls.mostRecent().args[1];
 

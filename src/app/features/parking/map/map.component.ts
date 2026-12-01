@@ -1,5 +1,5 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
 import { readDesignToken } from '../../../shared/styles/design-token';
 import { RuntimeStyleDirective } from '../../../shared/directives/runtime-style.directive';
 import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, computed, effect, inject, signal } from '@angular/core';
@@ -38,7 +38,15 @@ interface MapParkingZone {
 
 @Component({
   selector: 'app-parking-map',
-  imports: [AppIconComponent, ApiErrorPipe, RuntimeStyleDirective, RouterLink, LoaderComponent, TranslatePipe, MapLocationControlComponent],
+  imports: [
+    OpsErrorModalComponent,
+    AppIconComponent,
+    RuntimeStyleDirective,
+    RouterLink,
+    LoaderComponent,
+    TranslatePipe,
+    MapLocationControlComponent,
+  ],
   template: `
     <app-loader [visible]="mapLoading()" [message]="'parking.map.loading' | translate" imageSrc="/assets/brand/login-logo.jpg" />
     <section class="parking-map-page">
@@ -152,8 +160,6 @@ interface MapParkingZone {
 
           @if (sectorResolving()) {
             <p class="select-hint" role="status">{{ 'parking.map.resolvingSector' | translate }}</p>
-          } @else if (sectorError()) {
-            <p class="select-hint select-hint-error" role="status">{{ sectorResponseError() | apiError: 'parking.map.sectorNotFound' }}</p>
           } @else if (selectedZone(); as zone) {
             <div class="selected-zone">
               <span [appRuntimeStyle]="{ background: '#' + zone.color }"></span>
@@ -173,17 +179,22 @@ interface MapParkingZone {
           }
         </section>
 
-        <div class="map-status" [class.error]="mapError()">
-          @if (mapLoading()) {
-            {{ 'parking.map.loadingZones' | translate: { city: selected.nombre } }}
-          } @else if (mapError()) {
-            {{ mapResponseError() | apiError: 'parking.map.errorZones' }}
-          } @else {
-            {{ 'parking.map.zonesCount' | translate: { count: '' + zoneCount(), city: selected.nombre } }}
-          }
-        </div>
+        @if (!mapError()) {
+          <div class="map-status">
+            @if (mapLoading()) {
+              {{ 'parking.map.loadingZones' | translate: { city: selected.nombre } }}
+            } @else {
+              {{ 'parking.map.zonesCount' | translate: { count: '' + zoneCount(), city: selected.nombre } }}
+            }
+          </div>
+        }
       </div>
     </section>
+    @if (mapError()) {
+      <app-ops-error-modal [error]="mapResponseError()" fallbackKey="parking.map.errorZones" />
+    } @else if (sectorError()) {
+      <app-ops-error-modal [error]="sectorResponseError()" fallbackKey="parking.map.sectorNotFound" (closed)="sectorError.set(false)" />
+    }
   `,
   styleUrls: ['./map.component.css', './parking-controls.css'],
 })

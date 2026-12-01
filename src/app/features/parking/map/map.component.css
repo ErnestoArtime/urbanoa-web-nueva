@@ -137,9 +137,6 @@
   line-height: var(--line-normal);
   box-shadow: var(--shadow-sm);
 }
-.map-status.error {
-  color: var(--color-error);
-}
 @media (min-width: 900px) {
   .parking-map-page,
   .map-frame {

@@ -1,5 +1,5 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -38,7 +38,7 @@ interface ReportRangeItem {
 
 @Component({
   selector: 'app-report',
-  imports: [AppIconComponent, ApiErrorPipe, ReactiveFormsModule, TranslatePipe, DateRangeFilterComponent, LoaderComponent],
+  imports: [OpsErrorModalComponent, AppIconComponent, ReactiveFormsModule, TranslatePipe, DateRangeFilterComponent, LoaderComponent],
   template: `
     <app-loader [visible]="isGenerating()" [message]="'common.loading' | translate" />
     <div class="report-page has-sticky-actions" [formGroup]="form">
@@ -107,7 +107,7 @@ interface ReportRangeItem {
           {{ isGenerating() ? ('ops.report.generating' | translate) : ('ops.report.generateButton' | translate) }}
         </button>
         @if (reportError()) {
-          <p class="form-error" role="alert">{{ requestError() | apiError: 'ops.report.pdfError' }}</p>
+          <app-ops-error-modal [error]="requestError()" fallbackKey="ops.report.pdfError" />
         }
       </div>
     </div>

@@ -1,4 +1,3 @@
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
 import { Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
@@ -8,7 +7,7 @@ import type { Vehicle } from '../../../shared/models/vehicle';
 @Component({
   selector: 'app-vehicle-summary-card',
   standalone: true,
-  imports: [ApiErrorPipe, RouterLink, TranslatePipe, AppIconComponent],
+  imports: [RouterLink, TranslatePipe, AppIconComponent],
   template: `
     <div class="card compact-card vehicle-summary-card">
       <app-icon name="car" class="vehicle-summary-icon" [stroke]="false" />
@@ -18,9 +17,7 @@ import type { Vehicle } from '../../../shared/models/vehicle';
           <p class="vehicle-plate">{{ currentVehicle.plate }}</p>
         </div>
       } @else if (unavailable()) {
-        <div role="alert">
-          <p class="vehicle-summary-label">{{ responseError() | apiError: 'errors.server' }}</p>
-        </div>
+        <p class="vehicle-summary-label">{{ 'dashboard.vehicle' | translate }}</p>
       } @else {
         <div>
           <p class="vehicle-summary-label">{{ 'dashboard.vehicleEmptyTitle' | translate }}</p>
@@ -35,5 +32,4 @@ import type { Vehicle } from '../../../shared/models/vehicle';
 export class VehicleSummaryCardComponent {
   readonly vehicle = input<Vehicle | null>(null);
   readonly unavailable = input(false);
-  readonly responseError = input<unknown>(null);
 }

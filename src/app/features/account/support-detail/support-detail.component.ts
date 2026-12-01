@@ -1,5 +1,5 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
 import { Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LucideImage, LucideMessageSquareReply } from '@lucide/angular';
@@ -14,8 +14,8 @@ import { LoaderComponent } from '../../../shared/components/loader/loader.compon
 @Component({
   selector: 'app-account-support-detail',
   imports: [
+    OpsErrorModalComponent,
     AppIconComponent,
-    ApiErrorPipe,
     RouterLink,
     LucideImage,
     LucideMessageSquareReply,
@@ -82,8 +82,8 @@ import { LoaderComponent } from '../../../shared/components/loader/loader.compon
           </div>
         }
       } @else if (support.source() === 'error') {
-        <div class="data-notice" role="alert">
-          <span>{{ errorForDisplay() | apiError: 'account.support.loadError' }}</span>
+        <div class="data-notice">
+          <app-ops-error-modal [error]="errorForDisplay()" fallbackKey="account.support.loadError" />
           <button type="button" class="btn btn-secondary" (click)="retry()">{{ 'common.retry' | translate }}</button>
         </div>
       } @else if (!support.loading()) {

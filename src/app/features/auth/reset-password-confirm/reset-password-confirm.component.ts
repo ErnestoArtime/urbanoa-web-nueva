@@ -1,3 +1,4 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { TranslationService } from '../../../core/services/translation.service';
 import { apkPasswordValidator } from '../../../shared/utils/password-validation';
 import { Component, inject, input, signal } from '@angular/core';
@@ -16,7 +17,7 @@ function passwordsMatch(control: AbstractControl): ValidationErrors | null {
 
 @Component({
   selector: 'app-reset-password-confirm',
-  imports: [ReactiveFormsModule, RouterLink, LucideEye, LucideEyeOff, LucideKeyRound, TranslatePipe],
+  imports: [OpsErrorModalComponent, ReactiveFormsModule, RouterLink, LucideEye, LucideEyeOff, LucideKeyRound, TranslatePipe],
   template: `
     <main class="auth-page auth-page-centered">
       <section class="auth-panel">
@@ -75,7 +76,7 @@ function passwordsMatch(control: AbstractControl): ValidationErrors | null {
               }
             </div>
             @if (errorKey()) {
-              <p class="form-error auth-flow-status" role="alert">{{ errorKey() }}</p>
+              <app-ops-error-modal [message]="errorKey()" (closed)="errorKey.set('')" />
             }
             <button type="submit" class="btn btn-primary btn-block" [disabled]="submitting()">
               {{ (submitting() ? 'auth.newPassword.saving' : 'auth.newPassword.save') | translate }}

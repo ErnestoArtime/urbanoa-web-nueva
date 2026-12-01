@@ -1,4 +1,4 @@
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -8,13 +8,13 @@ import { UserService } from '../../../core/services/user.service';
 
 @Component({
   selector: 'app-onboarding-user',
-  imports: [ApiErrorPipe, ReactiveFormsModule, RouterLink, TranslatePipe],
+  imports: [OpsErrorModalComponent, ReactiveFormsModule, RouterLink, TranslatePipe],
   template: `
     <div class="page">
       <h1 class="page-title">{{ 'onboarding.user.title' | translate }}</h1>
       <p class="page-subtitle">{{ 'onboarding.user.subtitle' | translate }}</p>
       @if (failed()) {
-        <p class="form-error" role="alert">{{ requestError() ?? userService.lastError() | apiError: 'account.profile.saveErrorDetail' }}</p>
+        <app-ops-error-modal [error]="requestError() ?? userService.lastError()" fallbackKey="account.profile.saveErrorDetail" />
       }
       <form [formGroup]="form" (ngSubmit)="continue()">
         <div class="form-group">

@@ -25,7 +25,7 @@ describe('WalletSummaryCardComponent balance availability', () => {
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('.wallet-inline-balance')?.textContent?.trim()).toBe('—');
-    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+    expect(root.querySelector('[role="alert"]')).toBeNull();
     const retryButton = Array.from(root.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'common.retry')!;
     retryButton.click();
     expect(retry).toHaveBeenCalledTimes(1);
@@ -33,6 +33,6 @@ describe('WalletSummaryCardComponent balance availability', () => {
     fixture.componentRef.setInput('balanceError', false);
     await fixture.whenStable();
     expect(root.querySelector('.wallet-inline-balance')?.textContent).toContain(formatEuro(0));
-    expect(root.querySelector('[role="alert"]')).toBeNull();
+    expect(retryButton.isConnected).toBeFalse();
   });
 });

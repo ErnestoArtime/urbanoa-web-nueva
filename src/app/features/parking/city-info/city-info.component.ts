@@ -1,6 +1,6 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { DetailPanelHeaderComponent } from '../../../layout/detail-panel-header/detail-panel-header.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CitiesService, type ParkingMunicipio } from '../../../core/services/cities.service';
@@ -8,14 +8,16 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { ParkingFlowStore } from '../parking-flow.store';
 @Component({
   selector: 'app-parking-city-info',
-  imports: [DetailPanelHeaderComponent, AppIconComponent, ApiErrorPipe, RouterLink, TranslatePipe],
+  imports: [OpsErrorModalComponent, DetailPanelHeaderComponent, AppIconComponent, RouterLink, TranslatePipe],
   template: `
     <div class="page">
       <app-detail-panel-header [title]="municipio()?.nombre ?? ''" backRoute="/app/parking/cities" [backDesktop]="true" />
       @if (municipio(); as city) {
         @if (city.imagePath || city.imagen) {
           <div class="city-hero">
-            <img decoding="async" [src]="city.imagePath || 'assets/municipios/' + city.imagen" [alt]="city.nombre" /><strong>{{ city.nombre }}</strong>
+            <img decoding="async" [src]="city.imagePath || 'assets/municipios/' + city.imagen" [alt]="city.nombre" /><strong>{{
+              city.nombre
+            }}</strong>
           </div>
         }
         <h2>{{ 'parking.cityInfo.contact' | translate }}</h2>
@@ -38,7 +40,7 @@ import { ParkingFlowStore } from '../parking-flow.store';
           >{{ 'parking.selectStreet' | translate }}</a
         >
       } @else if (error()) {
-        <p class="card" role="alert">{{ requestError() | apiError: 'parking.cityInfo.loadError' }}</p>
+        <app-ops-error-modal [error]="requestError()" fallbackKey="parking.cityInfo.loadError" />
       }
     </div>
   `,

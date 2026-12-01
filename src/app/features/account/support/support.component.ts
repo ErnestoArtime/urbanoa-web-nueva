@@ -1,5 +1,5 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -12,8 +12,8 @@ import { LoaderComponent } from '../../../shared/components/loader/loader.compon
 @Component({
   selector: 'app-account-support',
   imports: [
+    OpsErrorModalComponent,
     AppIconComponent,
-    ApiErrorPipe,
     DatePipe,
     NgTemplateOutlet,
     RouterLink,
@@ -27,8 +27,8 @@ import { LoaderComponent } from '../../../shared/components/loader/loader.compon
       <app-loader [visible]="support.loading()" [message]="'common.loading' | translate" />
       <app-detail-panel-header [title]="'account.support.title' | translate" backRoute="/app/account" />
       @if (support.source() === 'error') {
-        <div class="data-notice" role="alert">
-          <span>{{ errorForDisplay() | apiError: 'account.support.loadError' }}</span>
+        <div class="data-notice">
+          <app-ops-error-modal [error]="errorForDisplay()" fallbackKey="account.support.loadError" />
           <button type="button" class="btn btn-secondary" [disabled]="support.loading()" (click)="support.load()">
             {{ 'common.retry' | translate }}
           </button>

@@ -1,3 +1,4 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { TranslationService } from '../../../core/services/translation.service';
 import { Component, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -7,7 +8,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
 @Component({
   selector: 'app-reset-password-code',
-  imports: [RouterLink, TranslatePipe],
+  imports: [OpsErrorModalComponent, RouterLink, TranslatePipe],
   template: `
     <main class="auth-page auth-page-centered">
       <section class="auth-panel">
@@ -17,7 +18,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
           <p class="text-muted auth-flow-status" role="status">{{ noticeKey() | translate }}</p>
         }
         @if (errorKey()) {
-          <p class="form-error auth-flow-status" role="alert">{{ errorKey() }}</p>
+          <app-ops-error-modal [message]="errorKey()" (closed)="errorKey.set('')" />
         }
         <a [routerLink]="['/auth/reset-password-confirm']" [queryParams]="{ email: email() }" class="btn btn-primary btn-block mt-2">{{
           'auth.resetCode.enterCode' | translate

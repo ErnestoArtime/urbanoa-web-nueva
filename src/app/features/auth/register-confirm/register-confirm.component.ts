@@ -1,3 +1,4 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { TranslationService } from '../../../core/services/translation.service';
 import { Component, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -7,7 +8,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
 @Component({
   selector: 'app-register-confirm',
-  imports: [RouterLink, TranslatePipe],
+  imports: [OpsErrorModalComponent, RouterLink, TranslatePipe],
   template: `
     <main class="auth-page auth-page-centered">
       <section class="auth-panel">
@@ -18,7 +19,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
             <p class="text-muted auth-flow-status" role="status">{{ noticeKey() | translate }}</p>
           }
           @if (errorKey()) {
-            <p class="form-error auth-flow-status" role="alert">{{ errorKey() }}</p>
+            <app-ops-error-modal [message]="errorKey()" (closed)="errorKey.set('')" />
           }
           <button type="button" class="btn-text auth-flow-secondary mb-2" (click)="onResend()" [disabled]="resending()">
             {{ (resending() ? 'auth.confirm.resending' : 'auth.confirm.resend') | translate }}

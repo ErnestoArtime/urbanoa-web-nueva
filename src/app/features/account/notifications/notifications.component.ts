@@ -1,4 +1,4 @@
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { LoaderComponent } from '../../../shared/components/loader/loader.component';
@@ -8,14 +8,18 @@ import { NotificationsService } from '../../../core/services/notifications.servi
 
 @Component({
   selector: 'app-account-notifications',
-  imports: [ApiErrorPipe, DetailPanelHeaderComponent, TranslatePipe, ResultModalComponent, LoaderComponent],
+  imports: [OpsErrorModalComponent, DetailPanelHeaderComponent, TranslatePipe, ResultModalComponent, LoaderComponent],
   template: `
     <app-loader [visible]="loading() || saving()" [message]="'common.loading' | translate" />
     <div class="page account-static-page account-form-page">
       <app-detail-panel-header [title]="'account.notifications.title' | translate" backRoute="/app/account" />
       <div class="account-editor-body">
-        @if (notifications.source() === 'error') {
-          <p class="data-notice" role="alert">{{ errorForDisplay() | apiError: 'account.notifications.syncError' }}</p>
+        @if (loadFailed() || notifications.source() === 'error' || requestError()) {
+          <app-ops-error-modal
+            [error]="errorForDisplay()"
+            fallbackKey="account.notifications.syncError"
+            [suspended]="loading() || saving()"
+          />
         }
         @if (loadFailed()) {
           <button type="button" class="btn btn-secondary" (click)="loadPreferences()">{{ 'common.retry' | translate }}</button>
@@ -83,11 +87,12 @@ import { NotificationsService } from '../../../core/services/notifications.servi
 })
 export class AccountNotificationsComponent implements OnInit {
   errorForDisplay(): unknown {
-    return this.notifications.lastError?.();
+    return this.requestError() ?? this.notifications.lastError?.();
   }
 
   readonly notifications = inject(NotificationsService);
   readonly saved = signal(false);
+  readonly requestError = signal<unknown>(null);
   readonly saving = signal(false);
   readonly loading = signal(true);
   readonly loadFailed = signal(false);
@@ -111,6 +116,7 @@ export class AccountNotificationsComponent implements OnInit {
   async loadPreferences(): Promise<void> {
     this.loading.set(true);
     this.loadFailed.set(false);
+    this.requestError.set(null);
     try {
       const value = await this.notifications.load();
       if (this.notifications.source() !== 'remote') {
@@ -125,7 +131,8 @@ export class AccountNotificationsComponent implements OnInit {
       this.emailNotifications[2].enabled = value.emailRechargeNotifications === 1;
       this.feedbackApp = value.feedbackNotifications === 1;
       this.feedbackEmail = value.emailFeedbackNotifications === 1;
-    } catch {
+    } catch (error) {
+      this.requestError.set(error);
       this.loadFailed.set(true);
     } finally {
       this.loading.set(false);
@@ -135,6 +142,7 @@ export class AccountNotificationsComponent implements OnInit {
   async save(): Promise<void> {
     if (this.saving() || this.loading() || this.loadFailed()) return;
     this.saving.set(true);
+    this.requestError.set(null);
     try {
       const current = this.notifications.preferences();
       const result = await this.notifications.save({
@@ -149,6 +157,8 @@ export class AccountNotificationsComponent implements OnInit {
         emailFeedbackNotifications: Number(this.feedbackEmail),
       });
       this.saved.set(result === 'remote');
+    } catch (error) {
+      this.requestError.set(error);
     } finally {
       this.saving.set(false);
     }

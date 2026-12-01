@@ -1,6 +1,6 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { DetailPanelHeaderComponent } from '../../../layout/detail-panel-header/detail-panel-header.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
@@ -11,7 +11,7 @@ import { LoaderComponent } from '../../../shared/components/loader/loader.compon
 
 @Component({
   selector: 'app-parking-streets',
-  imports: [DetailPanelHeaderComponent, AppIconComponent, ApiErrorPipe, RouterLink, TranslatePipe, LoaderComponent],
+  imports: [OpsErrorModalComponent, DetailPanelHeaderComponent, AppIconComponent, RouterLink, TranslatePipe, LoaderComponent],
   template: `
     <div class="page">
       <app-loader [visible]="loading()" [message]="'parking.streets.loading' | translate" imageSrc="/assets/brand/login-logo.jpg" />
@@ -27,8 +27,8 @@ import { LoaderComponent } from '../../../shared/components/loader/loader.compon
         <strong>{{ selectedCityName }}</strong>
       </div>
       @if (dataSource() === 'error') {
-        <div class="data-notice data-notice--retry" role="alert">
-          <span>{{ requestError() | apiError: 'parking.streets.loadError' }}</span>
+        <div class="data-notice data-notice--retry">
+          <app-ops-error-modal [error]="requestError()" fallbackKey="parking.streets.loadError" />
           <button type="button" class="btn btn-secondary btn-sm" (click)="loadStreets()">{{ 'common.retry' | translate }}</button>
         </div>
       }

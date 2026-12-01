@@ -1,3 +1,4 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
 import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
 import { Component, DestroyRef, computed, inject, OnInit, signal } from '@angular/core';
@@ -45,6 +46,7 @@ const FEEDBACK_SUBTYPES: SelectOption<FeedbackSubtype>[] = [
 @Component({
   selector: 'app-account-support-form',
   imports: [
+    OpsErrorModalComponent,
     SelectComponent,
     AppIconComponent,
     ApiErrorPipe,
@@ -60,8 +62,11 @@ const FEEDBACK_SUBTYPES: SelectOption<FeedbackSubtype>[] = [
   template: `
     <app-loader [visible]="submitting() || loading()" [message]="'common.loading' | translate" />
     @if (loadFailed()) {
-      <div class="data-notice" role="alert">
-        <span>{{ supportError() | apiError: (isReply() ? 'account.support.loadError' : 'parking.cities.loadError') }}</span>
+      <div class="data-notice">
+        <app-ops-error-modal
+          [error]="supportError()"
+          [fallbackKey]="isReply() ? 'account.support.loadError' : 'parking.cities.loadError'"
+        />
         <button type="button" class="btn btn-secondary" (click)="retryLoad()">{{ 'common.retry' | translate }}</button>
       </div>
     }

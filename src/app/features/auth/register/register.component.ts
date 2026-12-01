@@ -1,3 +1,4 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { environment } from '../../../../environments/environment';
 import { legalContentPath } from '../../../core/utils/legal-content-path';
 import { WebContentComponent } from '../../account/web-content/web-content.component';
@@ -22,7 +23,16 @@ function passwordsMatch(control: AbstractControl): ValidationErrors | null {
 
 @Component({
   selector: 'app-register',
-  imports: [AppIconComponent, WebContentComponent, ReactiveFormsModule, RouterLink, LucideEye, LucideEyeOff, TranslatePipe],
+  imports: [
+    OpsErrorModalComponent,
+    AppIconComponent,
+    WebContentComponent,
+    ReactiveFormsModule,
+    RouterLink,
+    LucideEye,
+    LucideEyeOff,
+    TranslatePipe,
+  ],
   template: `
     <main class="auth-page register-page">
       <section class="register-panel">
@@ -124,7 +134,7 @@ function passwordsMatch(control: AbstractControl): ValidationErrors | null {
             <p class="form-error">{{ 'auth.register.termsRequired' | translate }}</p>
           }
           @if (errorKey()) {
-            <p class="form-error" role="alert">{{ errorKey() }}</p>
+            <app-ops-error-modal [message]="errorKey()" (closed)="errorKey.set('')" />
           }
           <button type="submit" class="btn btn-primary btn-block continue-button" [disabled]="submitting()">
             {{ (submitting() ? 'auth.register.submitting' : 'auth.register.continue') | translate }}

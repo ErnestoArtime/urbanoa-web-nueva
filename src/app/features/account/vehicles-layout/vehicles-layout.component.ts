@@ -1,3 +1,4 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
 import { Component, computed, HostListener, inject, OnInit, signal } from '@angular/core';
 import { RouterLink, NavigationEnd, Router } from '@angular/router';
@@ -25,6 +26,7 @@ const VIEWPORT_PADDING = 8;
 @Component({
   selector: 'app-vehicles-layout',
   imports: [
+    OpsErrorModalComponent,
     ApiErrorPipe,
     RouterLink,
     SplitViewComponent,
@@ -59,8 +61,7 @@ const VIEWPORT_PADDING = 8;
             }
           </div>
         } @else if (vehicleService.source() === 'error') {
-          <div class="card" role="alert">
-            <p>{{ errorForDisplay() | apiError: 'errors.server' }}</p>
+          <div class="card">
             <button type="button" class="btn btn-primary btn-block" (click)="retry()">{{ 'common.retry' | translate }}</button>
           </div>
         } @else if (vehicles().length > 0) {
@@ -138,6 +139,12 @@ const VIEWPORT_PADDING = 8;
       />
     </app-split-view>
 
+    @if (vehicleService.source() === 'error' && loadFailure(); as failure) {
+      <app-ops-error-modal
+        [error]="failure.error"
+        [suspended]="loadingVehicles() || isChildRoute() || addEnabled() || actionFailed() || !!confirmDelete() || blockedDelete()"
+      />
+    }
     @if (confirmDelete(); as vehicle) {
       <app-result-modal
         type="delete"
@@ -172,10 +179,6 @@ const VIEWPORT_PADDING = 8;
 })
 export class VehiclesLayoutComponent implements OnInit {
   readonly skeletonRows = [0, 1, 2];
-  errorForDisplay(): unknown {
-    return this.vehicleService.lastError?.();
-  }
-
   readonly vehicleService = inject(VehicleService);
   private readonly operationsService = inject(OperationsService);
   private readonly parkingSessionService = inject(ParkingSessionService);
@@ -183,6 +186,7 @@ export class VehiclesLayoutComponent implements OnInit {
   readonly vehicles = this.vehicleService.vehicles;
   readonly sortedVehicles = computed(() => [...this.vehicles()].sort((a, b) => Number(b.isDefault) - Number(a.isDefault)));
   readonly loadingVehicles = signal(true);
+  readonly loadFailure = signal<{ error: unknown } | null>(null);
   readonly busy = signal(false);
   readonly addEnabled = signal(false);
   readonly focusTick = signal(0);
@@ -236,9 +240,11 @@ export class VehiclesLayoutComponent implements OnInit {
   }
 
   async retry(): Promise<void> {
+    this.loadFailure.set(null);
     this.loadingVehicles.set(true);
     try {
       await this.vehicleService.load();
+      if (this.vehicleService.source() === 'error') this.loadFailure.set({ error: this.vehicleService.lastError?.() });
     } finally {
       this.loadingVehicles.set(false);
     }

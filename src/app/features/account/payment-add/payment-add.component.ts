@@ -1,5 +1,5 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { RuntimeStyleDirective } from '../../../shared/directives/runtime-style.directive';
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
 import { Component, ElementRef, ViewChild, input, output, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Router } from '@angular/router';
@@ -9,7 +9,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
 @Component({
   selector: 'app-payment-add',
-  imports: [ApiErrorPipe, TranslatePipe, DetailPanelHeaderComponent, RuntimeStyleDirective],
+  imports: [OpsErrorModalComponent, TranslatePipe, DetailPanelHeaderComponent, RuntimeStyleDirective],
   template: `
     <div class="page account-static-page paycomet-page">
       @if (!embedded()) {
@@ -27,13 +27,11 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
           <p>{{ 'account.addCard.loading' | translate }}</p>
         </div>
       } @else if (error()) {
-        <div class="state" role="alert">
-          <p>
-            {{
-              (confirmationError() ? wallet.responseError() : requestError())
-                | apiError: (confirmationError() ? 'account.addCard.confirmError' : 'account.addCard.formError')
-            }}
-          </p>
+        <div class="state">
+          <app-ops-error-modal
+            [error]="requestError() ?? wallet.responseError()"
+            [fallbackKey]="confirmationError() ? 'account.addCard.confirmError' : 'account.addCard.formError'"
+          />
           <button type="button" class="btn btn-primary" (click)="retry()">{{ 'common.retry' | translate }}</button>
         </div>
       } @else if (success()) {

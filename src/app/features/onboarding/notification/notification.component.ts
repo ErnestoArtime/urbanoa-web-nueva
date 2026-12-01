@@ -1,4 +1,4 @@
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Router } from '@angular/router';
@@ -7,16 +7,14 @@ import { NotificationsService } from '../../../core/services/notifications.servi
 
 @Component({
   selector: 'app-onboarding-notification',
-  imports: [ApiErrorPipe, RouterLink, TranslatePipe],
+  imports: [OpsErrorModalComponent, RouterLink, TranslatePipe],
   template: `
     <div class="page">
       <h1 class="page-title">{{ 'onboarding.notification.title' | translate }}</h1>
       <p class="page-subtitle">{{ 'onboarding.notification.subtitle' | translate }}</p>
       <p class="text-muted">{{ 'onboarding.notification.webNotice' | translate }}</p>
       @if (failed()) {
-        <p class="form-error" role="alert">
-          {{ requestError() ?? notifications.lastError() | apiError: 'onboarding.notification.saveError' }}
-        </p>
+        <app-ops-error-modal [error]="requestError() ?? notifications.lastError()" fallbackKey="onboarding.notification.saveError" />
       }
       <button type="button" class="btn btn-primary btn-block mt-2" [disabled]="saving()" (click)="activate()">
         {{ 'onboarding.notification.savePreferences' | translate }}

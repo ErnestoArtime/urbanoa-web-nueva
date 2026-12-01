@@ -1,6 +1,6 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { DetailPanelHeaderComponent } from '../../../layout/detail-panel-header/detail-panel-header.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
 import { formatEuro } from '../../../core/utils/euro-format';
 import { RuntimeStyleDirective } from '../../../shared/directives/runtime-style.directive';
 import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
@@ -17,7 +17,15 @@ import { opsRelativeDayLabel, formatOpsTime, parseOpsDate } from '../../../core/
 
 @Component({
   selector: 'app-parking-time-steps',
-  imports: [DetailPanelHeaderComponent, AppIconComponent, ApiErrorPipe, RuntimeStyleDirective, RouterLink, LoaderComponent, TranslatePipe],
+  imports: [
+    OpsErrorModalComponent,
+    DetailPanelHeaderComponent,
+    AppIconComponent,
+    RuntimeStyleDirective,
+    RouterLink,
+    LoaderComponent,
+    TranslatePipe,
+  ],
   template: `
     <app-loader [visible]="loading()" [message]="'parking.timeSteps.loading' | translate" imageSrc="/assets/brand/login-logo.jpg" />
     <div class="page flow-page has-sticky-actions">
@@ -100,7 +108,7 @@ import { opsRelativeDayLabel, formatOpsTime, parseOpsDate } from '../../../core/
         </div>
       }
       @if (!loading() && error()) {
-        <p class="card" role="alert">{{ requestError() | apiError: 'parking.timeSteps.loadError' }}</p>
+        <app-ops-error-modal [error]="requestError()" fallbackKey="parking.timeSteps.loadError" />
       }
       @if (!loading() && noExtensionAvailable()) {
         <p class="card no-extension-message" role="status">{{ 'parking.timeSteps.noExtensionAvailable' | translate }}</p>

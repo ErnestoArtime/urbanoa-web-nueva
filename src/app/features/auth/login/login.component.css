@@ -80,16 +80,6 @@
 .login-button {
   min-height: 50px;
 }
-.login-error {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
-  margin: 1rem 0 1.25rem;
-  padding: 0.65rem 0.8rem;
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-error) 8%, transparent);
-  line-height: 1.35;
-}
 .register-link {
   text-align: center;
   margin-top: 1.2rem;

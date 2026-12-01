@@ -1,5 +1,5 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
 import { Component, inject, signal } from '@angular/core';
 import { DetailPanelHeaderComponent } from '../../../layout/detail-panel-header/detail-panel-header.component';
 import { LocationSettingsService, type LocationPermissionState } from '../../../core/services/location-settings.service';
@@ -16,7 +16,7 @@ interface LocationMessage {
 
 @Component({
   selector: 'app-account-settings',
-  imports: [AppIconComponent, ApiErrorPipe, TranslatePipe, DetailPanelHeaderComponent, LoaderComponent],
+  imports: [OpsErrorModalComponent, AppIconComponent, TranslatePipe, DetailPanelHeaderComponent, LoaderComponent],
   template: `
     <app-loader [visible]="savingCity()" [message]="'common.loading' | translate" />
     <div class="page account-static-page settings-page">
@@ -61,15 +61,9 @@ interface LocationMessage {
           </button>
         </div>
         @if (!showCityPicker() && locationMessage(); as msg) {
-          <p class="inline-message">
-            {{
-              requestError()
-                ? (requestError() | apiError: msg.key)
-                : msg.key === 'account.settings.location.citySyncPending'
-                  ? (userService.lastError() | apiError: msg.key)
-                  : (msg.key | translate: msg.params)
-            }}
-          </p>
+          @if (!requestError() || msg.key === 'account.settings.location.citySyncPending') {
+            <p class="inline-message">{{ msg.key | translate: msg.params }}</p>
+          }
         }
       </section>
 
@@ -93,16 +87,8 @@ interface LocationMessage {
                 </button>
               }
             </div>
-            @if (locationMessage(); as msg) {
-              <p class="inline-message" role="status">
-                {{
-                  requestError()
-                    ? (requestError() | apiError: msg.key)
-                    : msg.key === 'account.settings.location.citySyncPending'
-                      ? (userService.lastError() | apiError: msg.key)
-                      : (msg.key | translate: msg.params)
-                }}
-              </p>
+            @if (!requestError() && locationMessage(); as msg) {
+              <p class="inline-message" role="status">{{ msg.key | translate: msg.params }}</p>
             }
             <button type="button" class="btn btn-primary btn-block" [disabled]="!selectedCity() || savingCity()" (click)="saveCity()">
               {{ 'common.save' | translate }}
@@ -114,6 +100,16 @@ interface LocationMessage {
         </div>
       }
     </div>
+    @if (!savingCity() && requestError(); as error) {
+      <app-ops-error-modal
+        [error]="error"
+        [fallbackKey]="
+          locationMessage()?.key === 'account.settings.location.citySyncPending'
+            ? 'errors.server'
+            : (locationMessage()?.key ?? 'errors.server')
+        "
+      />
+    }
   `,
   styleUrl: './settings.component.css',
 })
@@ -197,6 +193,7 @@ export class AccountSettingsComponent {
       try {
         const result = await this.userService.updatePreferredContract(contractId);
         if (result.success) this.locationService.confirmPreferredCitySync(savedSettings);
+        else this.requestError.set(this.userService.lastError());
       } catch (error) {
         this.requestError.set(error);
         // Remote failure must not block a municipality already saved locally.

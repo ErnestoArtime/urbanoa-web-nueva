@@ -1,4 +1,4 @@
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { APP_BRAND } from '../../../shared/constants/app-brand';
@@ -11,7 +11,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
 @Component({
   selector: 'app-onboarding-location',
-  imports: [ApiErrorPipe, TranslatePipe, AppIconComponent],
+  imports: [OpsErrorModalComponent, TranslatePipe, AppIconComponent],
   template: `
     <div class="location-page">
       <header class="location-header">
@@ -40,16 +40,8 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
             {{ 'onboarding.location.skip' | translate }}
           </button>
 
-          @if (message(); as msg) {
-            <p class="location-feedback">
-              {{
-                requestError()
-                  ? (requestError() | apiError: msg)
-                  : msg === 'onboarding.location.citySyncPending'
-                    ? (userService.lastError() | apiError: msg)
-                    : (msg | translate)
-              }}
-            </p>
+          @if (!requestError() && message(); as msg) {
+            <p class="location-feedback">{{ msg | translate }}</p>
           }
         </section>
       </main>
@@ -73,7 +65,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
                 </button>
               }
             </div>
-            @if (message()) {
+            @if (!requestError() && message()) {
               <p class="location-feedback" role="status">{{ message() | translate }}</p>
             }
             <button type="button" class="btn btn-primary btn-block mt-1" [disabled]="!selectedCity() || savingCity()" (click)="saveCity()">
@@ -86,6 +78,9 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
         </div>
       }
     </div>
+    @if (!savingCity() && requestError(); as error) {
+      <app-ops-error-modal [error]="error" [fallbackKey]="message() || 'errors.server'" (closed)="continueAfterCityError()" />
+    }
   `,
   styleUrl: './location.component.css',
 })
@@ -138,6 +133,7 @@ export class OnboardingLocationComponent {
       try {
         const result = await this.userService.updatePreferredContract(contractId);
         if (result.success) this.locationService.confirmPreferredCitySync(savedSettings);
+        else this.requestError.set(this.userService.lastError());
       } catch (error) {
         this.requestError.set(error);
         // The local choice remains usable even when OPS cannot synchronize it.
@@ -148,13 +144,17 @@ export class OnboardingLocationComponent {
           ? 'onboarding.location.citySyncPending'
           : 'onboarding.location.citySavedRedirect',
       );
-      setTimeout(() => void this.router.navigate(['/onboarding/notification']), 1000);
+      if (!this.requestError()) setTimeout(() => void this.router.navigate(['/onboarding/notification']), 1000);
     } catch (error) {
       this.requestError.set(error);
       this.message.set('onboarding.location.citySaveError');
     } finally {
       this.savingCity.set(false);
     }
+  }
+
+  continueAfterCityError(): void {
+    if (this.message() === 'onboarding.location.citySyncPending') void this.router.navigate(['/onboarding/notification']);
   }
 
   openCityPicker(): void {

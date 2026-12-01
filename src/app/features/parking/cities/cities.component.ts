@@ -1,5 +1,5 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
@@ -27,7 +27,7 @@ const EMPTY_CITY: ParkingMunicipio = {
 
 @Component({
   selector: 'app-parking-cities',
-  imports: [AppIconComponent, ApiErrorPipe, RouterLink, TranslatePipe, LoaderComponent],
+  imports: [OpsErrorModalComponent, AppIconComponent, RouterLink, TranslatePipe, LoaderComponent],
   template: `
     <div class="page has-sticky-actions">
       <app-loader
@@ -37,7 +37,7 @@ const EMPTY_CITY: ParkingMunicipio = {
       />
       <h1 class="page-title">{{ 'parking.selectMunicipio' | translate }}</h1>
       @if (dataSource() === 'error') {
-        <p class="data-notice" role="alert">{{ requestError() | apiError: 'parking.cities.loadError' }}</p>
+        <app-ops-error-modal [error]="requestError()" fallbackKey="parking.cities.loadError" />
       }
       @if (dataSource() === 'error' || partialCities()) {
         <div class="data-notice" role="status">

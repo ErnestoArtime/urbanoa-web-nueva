@@ -293,9 +293,6 @@
   line-height: var(--line-normal);
   text-align: center;
 }
-.select-hint-error {
-  color: var(--color-error);
-}
 .btn:disabled,
 .vehicle-control:disabled {
   opacity: 0.45;

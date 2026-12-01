@@ -1,3 +1,4 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { Component, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -10,7 +11,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, RouterLink, LucideEye, LucideEyeOff, TranslatePipe],
+  imports: [OpsErrorModalComponent, ReactiveFormsModule, RouterLink, LucideEye, LucideEyeOff, TranslatePipe],
   template: `
     <main class="auth-page auth-page-centered">
       <section class="auth-panel">
@@ -48,7 +49,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
           }
           <a routerLink="/auth/reset-password" class="recover-link">{{ 'auth.login.forgotPassword' | translate }}</a>
           @if (errorMessage()) {
-            <p class="form-error login-error" role="alert">{{ errorMessage() }}</p>
+            <app-ops-error-modal [message]="errorMessage()" (closed)="errorMessage.set('')" />
           }
           <button type="submit" class="btn btn-primary btn-block login-button" [disabled]="submitting()">
             {{ (submitting() ? 'auth.login.submitting' : 'auth.login.submit') | translate }}

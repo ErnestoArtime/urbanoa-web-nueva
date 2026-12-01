@@ -1,5 +1,5 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { joinParts } from '../../../shared/utils/join-parts';
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
 import { formatEuro } from '../../../core/utils/euro-format';
 import { RuntimeStyleDirective } from '../../../shared/directives/runtime-style.directive';
 import { Component, computed, inject, OnInit, DestroyRef, signal } from '@angular/core';
@@ -20,7 +20,15 @@ import { LoaderComponent } from '../../../shared/components/loader/loader.compon
 
 @Component({
   selector: 'app-parking-success',
-  imports: [ApiErrorPipe, RuntimeStyleDirective, RouterLink, OperationIconComponent, TranslatePipe, AppIconComponent, LoaderComponent],
+  imports: [
+    OpsErrorModalComponent,
+    RuntimeStyleDirective,
+    RouterLink,
+    OperationIconComponent,
+    TranslatePipe,
+    AppIconComponent,
+    LoaderComponent,
+  ],
   template: `
     <app-loader [visible]="loadingReceipt()" [message]="'common.loading' | translate" />
     <div class="page success-page">
@@ -70,7 +78,11 @@ import { LoaderComponent } from '../../../shared/components/loader/loader.compon
             </div>
           } @else {
             <h1 class="page-title">{{ 'parking.success.receiptPending' | translate }}</h1>
-            <p role="status">{{ requestError() | apiError: 'parking.success.receiptPendingDetail' }}</p>
+            @if (requestError(); as error) {
+              <app-ops-error-modal [error]="error" fallbackKey="parking.success.receiptPendingDetail" />
+            } @else {
+              <p role="status">{{ 'parking.success.receiptPendingDetail' | translate }}</p>
+            }
             <button class="btn btn-secondary" (click)="loadReceipt()">{{ 'common.retry' | translate }}</button>
           }
           <div class="actions">
@@ -158,6 +170,7 @@ export class ParkingSuccessComponent implements OnInit {
         }
       }
       this.receipt.set(null);
+      if (this.operations.source() === 'error') this.requestError.set(this.operations.responseError());
       this.operations.syncActiveParkingsFromOperations(this.vehicles.vehicles());
     } catch (error) {
       this.requestError.set(error);

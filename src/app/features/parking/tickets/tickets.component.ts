@@ -1,5 +1,5 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { DetailPanelHeaderComponent } from '../../../layout/detail-panel-header/detail-panel-header.component';
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
 import { normalizeSectorColor } from '../../../shared/utils/sector-color';
 import { RuntimeStyleDirective } from '../../../shared/directives/runtime-style.directive';
 import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
@@ -15,7 +15,15 @@ import { joinParts } from '../../../shared/utils/join-parts';
 
 @Component({
   selector: 'app-parking-tickets',
-  imports: [DetailPanelHeaderComponent, ApiErrorPipe, RuntimeStyleDirective, RouterLink, LoaderComponent, TranslatePipe, AppIconComponent],
+  imports: [
+    OpsErrorModalComponent,
+    DetailPanelHeaderComponent,
+    RuntimeStyleDirective,
+    RouterLink,
+    LoaderComponent,
+    TranslatePipe,
+    AppIconComponent,
+  ],
   template: `
     <app-loader [visible]="loading()" [message]="'parking.tickets.loading' | translate" />
     <div class="page flow-page">
@@ -106,8 +114,8 @@ import { joinParts } from '../../../shared/utils/join-parts';
         }
         @if (!loading() && !tariffs().length) {
           @if (error()) {
-            <div class="data-notice data-notice--retry" role="alert">
-              <span>{{ requestError() | apiError: 'parking.tickets.loadError' }}</span>
+            <div class="data-notice data-notice--retry">
+              <app-ops-error-modal [error]="requestError()" fallbackKey="parking.tickets.loadError" />
               <button type="button" class="btn btn-secondary btn-sm" (click)="loadTariffs()">{{ 'common.retry' | translate }}</button>
             </div>
           } @else {

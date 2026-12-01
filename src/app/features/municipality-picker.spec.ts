@@ -1,6 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { OpsApiError } from '../core/api/ops-api.types';
 import { AccountSettingsComponent } from './account/settings/settings.component';
 import { OnboardingLocationComponent } from './onboarding/location/location.component';
 import { CitiesService } from '../core/services/cities.service';
@@ -26,7 +27,10 @@ for (const componentType of [AccountSettingsComponent, OnboardingLocationCompone
             useValue: { getCities: async () => ({ data: [city] }), selectableCities: (data: unknown) => data, contractIdFor: () => 1 },
           },
           { provide: UserService, useValue: { user: () => ({}), lastError: () => null, updatePreferredContract: update } },
-          { provide: TranslationService, useValue: { translate: (key: string) => (key === 'common.save' ? 'Guardar' : key) } },
+          {
+            provide: TranslationService,
+            useValue: { currentLang$: () => 'es', translate: (key: string) => (key === 'common.save' ? 'Guardar' : key) },
+          },
         ],
       });
     });
@@ -86,13 +90,32 @@ for (const componentType of [AccountSettingsComponent, OnboardingLocationCompone
       expect(TestBed.inject(LocationSettingsService).settings().preferredCitySyncPending).toBeFalse();
     });
 
-    it('keeps the local choice and closes when the OPS request throws', async () => {
+    it('keeps the local choice and shows the OPS failure in the result dialog', async () => {
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
       const fixture = await open();
       fixture.componentInstance.selectedCity.set(city);
-      update.and.rejectWith(new Error('OPS unavailable'));
+      update.and.rejectWith(
+        new OpsApiError('backend', 'UpdateUserAPI', 'Error genérico', 200, { code: -9, type: 2, message_ES: 'Error genérico' }),
+      );
       await fixture.componentInstance.saveCity();
+      await fixture.whenStable();
       expect(fixture.componentInstance.showCityPicker()).toBeFalse();
       expect(TestBed.inject(LocationSettingsService).settings().preferredCitySyncPending).toBeTrue();
+
+      const root = fixture.nativeElement as HTMLElement;
+      const dialog = root.querySelector<HTMLElement>('[role="dialog"]');
+      expect(dialog?.querySelector('.result-message')?.textContent?.trim()).toBe('Error genérico');
+      expect(navigate).not.toHaveBeenCalled();
+      dialog?.querySelector('button')?.click();
+      await fixture.whenStable();
+
+      expect(root.querySelector('[role="dialog"]')).toBeNull();
+      expect(root.textContent).not.toContain('Error genérico');
+      if (componentType === OnboardingLocationComponent) {
+        expect(navigate).toHaveBeenCalledOnceWith(['/onboarding/notification']);
+      } else {
+        expect(navigate).not.toHaveBeenCalled();
+      }
     });
   });
 }

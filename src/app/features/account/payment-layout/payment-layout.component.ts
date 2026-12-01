@@ -174,7 +174,7 @@ import { RuntimeStyleDirective } from '../../../shared/directives/runtime-style.
         </div>
       </div>
     </ng-template>
-    @if (walletAlert(); as message) {
+    @if ((embedded() ? screen() : routeScreen()) !== 'add' && walletAlert(); as message) {
       <app-result-modal
         type="error"
         [title]="'ops.fineDetail.errorTitle' | translate"

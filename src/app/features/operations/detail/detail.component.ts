@@ -1,5 +1,5 @@
+import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { joinParts } from '../../../shared/utils/join-parts';
-import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
 import { formatEuro } from '../../../core/utils/euro-format';
 import { EuroPipe } from '../../../shared/pipes/euro.pipe';
 import { RuntimeStyleDirective } from '../../../shared/directives/runtime-style.directive';
@@ -23,7 +23,7 @@ import { TicketCutAlignDirective } from '../../../shared/directives/ticket-cut-a
 @Component({
   selector: 'app-operations-detail',
   imports: [
-    ApiErrorPipe,
+    OpsErrorModalComponent,
     EuroPipe,
     RuntimeStyleDirective,
     OperationIconComponent,
@@ -37,7 +37,7 @@ import { TicketCutAlignDirective } from '../../../shared/directives/ticket-cut-a
     <div class="page operation-detail-page">
       <app-detail-panel-header [title]="detailTitle() | translate" backRoute="/app/operations" />
       @if (operationError(); as error) {
-        <p class="data-notice" role="alert">{{ error | apiError: 'ops.loadError' }}</p>
+        <app-ops-error-modal [error]="error" fallbackKey="ops.loadError" />
       }
       @if (op(); as operation) {
         @if (isFinePaymentDetail()) {
