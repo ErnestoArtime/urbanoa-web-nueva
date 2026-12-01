@@ -141,10 +141,10 @@ export class PaymentAddComponent implements OnInit, OnDestroy {
       const html = await this.wallet.loadPaymentMethodForm();
       if (this.destroyed || revision !== this.requestRevision) return;
       if (!html) throw new Error('Payment form unavailable');
-      const bridgedHtml = html.replace(
-        /window\.Urbanoa\.finish\(\)/g,
-        `window.parent.postMessage('urbanoa-card-added', ${JSON.stringify(window.location.origin)}); window.Urbanoa.finish()`,
-      );
+      // Paycomet invokes the native bridge from an inline handler. Keep that handler intact.
+      const bridge = `<script>window.Urbanoa = { finish() { window.parent.postMessage('urbanoa-card-added', ${JSON.stringify(window.location.origin)}); } };</script>`;
+      const head = /<head\b[^>]*>/i;
+      const bridgedHtml = html.replace(head.test(html) ? head : /^(?:\s*<!doctype[^>]*>)?/i, (match) => match + bridge);
       this.formHtml.set(this.sanitizer.bypassSecurityTrustHtml(bridgedHtml));
     } catch (error) {
       if (!this.destroyed && revision === this.requestRevision) {
@@ -170,7 +170,10 @@ export class PaymentAddComponent implements OnInit, OnDestroy {
       this.success.set(confirmed);
       this.confirmationError.set(!confirmed);
       this.error.set(!confirmed);
-      if (confirmed) this.added.emit();
+      if (confirmed) {
+        this.added.emit();
+        if (!this.embedded()) this.goBack();
+      }
     } catch (error) {
       if (!this.destroyed && revision === this.requestRevision) {
         this.requestError.set(this.wallet.responseError() ?? error);

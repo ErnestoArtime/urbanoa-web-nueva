@@ -20,9 +20,10 @@ function recentOpDate(): string {
 describe('Home navigation to actual feature routes', () => {
   let harness: RouterTestingHarness;
   let router: Router;
+  let responses: Map<string, unknown>;
 
   beforeEach(async () => {
-    const responses = new Map<string, unknown>([
+    responses = new Map<string, unknown>([
       [OPS_ENDPOINTS.user.query, { names: 'Navigation', firstSurname: 'Test', email: 'navigation@example.test' }],
       [OPS_ENDPOINTS.user.plates, { plates: [{ plate: '1234ABC', favorite: 1 }] }],
       [OPS_ENDPOINTS.user.operations, [{ operationNumber: 123, operationType: 7, paymentAmount: 100, opDate: recentOpDate() }]],
@@ -76,6 +77,36 @@ describe('Home navigation to actual feature routes', () => {
 
   it('opens the vehicle list from its summary', async () => {
     await click('.manage-vehicles', '/app/account/vehicles', '.vehicles-list');
+  });
+
+  it('keeps the card actions available when the list scrolls after opening the menu', async () => {
+    responses.set(OPS_ENDPOINTS.wallet.paymentMethods, {
+      payMethods: [
+        { id: 1, favorite: 1, cardBrand: 'Visa', mask: '****1234', description: '', expDate: '12/30' },
+        { id: 2, favorite: 0, cardBrand: 'Visa', mask: '****4321', description: '', expDate: '12/30' },
+      ],
+    });
+    await click('a[href="/app/account/payment-methods"]', '/app/account/payment-methods', '.wallet-scroll');
+
+    const list = harness.routeNativeElement!.querySelector<HTMLElement>('.wallet-scroll')!;
+    const card = list.querySelector('.card-item:last-child')!;
+    const trigger = card.querySelector<HTMLButtonElement>('.kebab-button')!;
+    spyOn(list, 'getBoundingClientRect').and.returnValue(new DOMRect(0, 100, 500, 400));
+    spyOn(trigger, 'getBoundingClientRect').and.returnValues(
+      new DOMRect(400, 420, 30, 30),
+      new DOMRect(400, 400, 30, 30),
+      new DOMRect(400, 50, 30, 30),
+    );
+
+    trigger.click();
+    list.dispatchEvent(new Event('scroll'));
+    await harness.fixture.whenStable();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(card.querySelector('[role="menuitem"]')?.parentElement?.textContent).toContain('account.setPrimaryCard');
+
+    list.dispatchEvent(new Event('scroll'));
+    await harness.fixture.whenStable();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('opens the profile form from account completion', async () => {

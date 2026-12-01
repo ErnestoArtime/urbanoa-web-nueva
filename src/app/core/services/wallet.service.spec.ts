@@ -138,6 +138,33 @@ describe('WalletService', () => {
     expect(service.source()).toBe('remote');
   });
 
+  for (const confirmed of [true, false]) {
+    it(`only marks the card as primary when OPS confirms it (confirmed: ${confirmed})`, async () => {
+      const api = jasmine.createSpyObj<OpsApiClient>('OpsApiClient', ['get', 'post']);
+      api.post.and.resolveTo('OK' as never);
+      const payMethods = [
+        { id: 7, favorite: Number(!confirmed), mask: '****4321' },
+        { id: 8, favorite: Number(confirmed), mask: '****8765' },
+      ];
+      api.get.and.resolveTo({ payMethods } as never);
+      const wallet = serviceWith(api);
+      TestBed.inject(OpsSessionService).setToken('token');
+      wallet.cards.set([
+        { id: '7', brand: 'Visa', last4: '4321', expiryDate: '12/99', cardholderName: 'Test' },
+        { id: '8', brand: 'Visa', last4: '8765', expiryDate: '12/99', cardholderName: 'Test' },
+      ]);
+      wallet.defaultCardId.set('7');
+
+      expect(await wallet.setDefaultCard('8')).toBe(confirmed);
+      expect(api.post).toHaveBeenCalledOnceWith(OPS_ENDPOINTS.wallet.updatePaymentMethod, { id: 8 }, { token: 'token' });
+      expect(api.get).toHaveBeenCalledOnceWith(OPS_ENDPOINTS.wallet.paymentMethods, { token: 'token' });
+      expect(wallet.defaultCardId()).toBe(confirmed ? '8' : '7');
+      expect(wallet.responseError()).toEqual(
+        confirmed ? null : jasmine.objectContaining({ endpoint: OPS_ENDPOINTS.wallet.updatePaymentMethod, kind: 'invalid-response' }),
+      );
+    });
+  }
+
   it('keeps the real balance when payment methods fail', async () => {
     const api = jasmine.createSpyObj<OpsApiClient>('OpsApiClient', ['get', 'post']);
     api.get.and.returnValues(Promise.resolve(29823) as Promise<never>, Promise.reject(new Error('cards unavailable')) as Promise<never>);

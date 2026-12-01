@@ -188,6 +188,11 @@ export class WalletService {
       try {
         await this.api.post<string>(OPS_ENDPOINTS.wallet.updatePaymentMethod, { id: remoteId }, { token });
         if (this.session.token() !== token) return false;
+        const { payMethods } = await this.api.get<PaymentMethodsDto>(OPS_ENDPOINTS.wallet.paymentMethods, { token });
+        if (this.session.token() !== token) return false;
+        if (payMethods?.find((method) => method.favorite === 1)?.id !== remoteId) {
+          throw new OpsApiError('invalid-response', OPS_ENDPOINTS.wallet.updatePaymentMethod, 'OPS did not confirm the primary card');
+        }
         this.source.set('remote');
         this.lastError.set(null);
         this.responseError.set(null);

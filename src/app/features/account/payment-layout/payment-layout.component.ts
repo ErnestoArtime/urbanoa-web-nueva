@@ -1,3 +1,5 @@
+import { OpsApiError } from '../../../core/api/ops-api.types';
+import { OPS_ENDPOINTS } from '../../../core/api/ops-endpoints';
 import { apiErrorMessage } from '../../../core/http/api-error-key';
 import { TranslationService } from '../../../core/services/translation.service';
 import { EuroPipe } from '../../../shared/pipes/euro.pipe';
@@ -44,7 +46,7 @@ import { RuntimeStyleDirective } from '../../../shared/directives/runtime-style.
       }
       @switch (screen()) {
         @case ('add') {
-          <app-payment-add [embedded]="true" (back)="screen.set('list')" />
+          <app-payment-add [embedded]="true" (added)="screen.set('list')" (back)="screen.set('list')" />
         }
         @case ('recharge') {
           <app-account-recharge [embedded]="true" [cardId]="actionCardId()" (addCard)="screen.set('add')" />
@@ -80,7 +82,7 @@ import { RuntimeStyleDirective } from '../../../shared/directives/runtime-style.
         @if (!embedded()) {
           <h1 class="page-title">{{ 'account.menu.paymentMethods' | translate }}</h1>
         }
-        <div class="wallet-scroll" (scroll)="closeCardMenuOnScroll()">
+        <div class="wallet-scroll" (scroll)="updateCardMenuPosition()">
           <div class="wallet-card payment-wallet-card mb-2">
             <div class="wallet-section">
               <strong>{{ 'account.wallet' | translate }}</strong>
@@ -174,7 +176,7 @@ import { RuntimeStyleDirective } from '../../../shared/directives/runtime-style.
         </div>
       </div>
     </ng-template>
-    @if ((embedded() ? screen() : routeScreen()) !== 'add' && walletAlert(); as message) {
+    @if (!updating() && (embedded() ? screen() : routeScreen()) !== 'add' && walletAlert(); as message) {
       <app-result-modal
         type="error"
         [title]="'ops.fineDetail.errorTitle' | translate"
@@ -205,11 +207,15 @@ export class PaymentLayoutComponent implements OnInit {
   });
   private readonly translationService = inject(TranslationService);
   readonly walletErrorDismissed = signal(false);
-  readonly walletAlert = computed(() =>
-    (this.walletService.source() === 'error' || this.walletService.lastError()) && !this.walletErrorDismissed()
-      ? apiErrorMessage(this.walletService.responseError?.(), this.translationService, {}, 'account.paymentMethods.loadError')
-      : null,
-  );
+  readonly walletAlert = computed(() => {
+    if (this.walletErrorDismissed() || (this.walletService.source() !== 'error' && !this.walletService.lastError())) return null;
+    const error = this.walletService.responseError?.();
+    const fallbackKey =
+      error instanceof OpsApiError && error.endpoint === OPS_ENDPOINTS.wallet.updatePaymentMethod
+        ? 'errors.server'
+        : 'account.paymentMethods.loadError';
+    return apiErrorMessage(error, this.translationService, {}, fallbackKey);
+  });
 
   @ViewChild(AccountRechargeComponent) private recharge?: AccountRechargeComponent;
   @ViewChild(AccountRefundComponent) private refund?: AccountRefundComponent;
@@ -295,7 +301,7 @@ export class PaymentLayoutComponent implements OnInit {
     }
     const trigger = event.currentTarget as HTMLElement;
     this.cardMenuTrigger = trigger;
-    this.toggleCardMenuPosition(trigger, trigger.getBoundingClientRect());
+    this.positionCardMenu(trigger.getBoundingClientRect());
     this.activeCardMenu.set(id);
   }
   @HostListener('document:click', ['$event'])
@@ -314,13 +320,7 @@ export class PaymentLayoutComponent implements OnInit {
     this.cardMenuPosition.set(null);
   }
   @HostListener('window:scroll')
-  closeCardMenuOnScroll(): void {
-    if (!this.activeCardMenu()) return;
-    this.activeCardMenu.set(null);
-    this.cardMenuPosition.set(null);
-    this.cardMenuTrigger = undefined;
-  }
-  closeCardMenuIfTriggerLeavesViewport(): void {
+  updateCardMenuPosition(): void {
     if (!this.activeCardMenu()) return;
     const trigger = this.cardMenuTrigger;
     if (!trigger?.isConnected) {
@@ -330,15 +330,18 @@ export class PaymentLayoutComponent implements OnInit {
       return;
     }
     const bounds = trigger.getBoundingClientRect();
-    if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) {
+    const list = trigger.closest('.wallet-scroll')?.getBoundingClientRect();
+    const visibleTop = Math.max(0, list?.top ?? 0);
+    const visibleBottom = Math.min(window.innerHeight, list?.bottom ?? window.innerHeight);
+    if (bounds.bottom <= visibleTop || bounds.top >= visibleBottom) {
       this.activeCardMenu.set(null);
       this.cardMenuPosition.set(null);
       this.cardMenuTrigger = undefined;
     } else {
-      this.toggleCardMenuPosition(trigger, bounds);
+      this.positionCardMenu(bounds);
     }
   }
-  private toggleCardMenuPosition(trigger: HTMLElement, bounds: DOMRect): void {
+  private positionCardMenu(bounds: DOMRect): void {
     const menuHeight = 150;
     const menuWidth = 270;
     const gap = 4;
@@ -353,6 +356,7 @@ export class PaymentLayoutComponent implements OnInit {
   }
   async setAsDefault(id: string): Promise<void> {
     if (this.updating()) return;
+    this.walletErrorDismissed.set(false);
     this.updating.set(true);
     try {
       await this.walletService.setDefaultCard(id);
