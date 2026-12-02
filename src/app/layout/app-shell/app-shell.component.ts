@@ -1,7 +1,8 @@
+import { currentUrlSignal } from '../../core/utils/current-url';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterOutlet, NavigationEnd, NavigationStart, NavigationCancel, NavigationError } from '@angular/router';
-import { filter, map, startWith } from 'rxjs/operators';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { filter, startWith } from 'rxjs/operators';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { AppHeaderComponent } from '../app-header/app-header.component';
@@ -27,10 +28,10 @@ const TITLE_KEYS: Record<string, string> = {
   '/app/parking/cities': 'parking.selectMunicipio',
   '/app/parking/city-info': 'parking.title',
   '/app/parking/streets': 'parking.selectStreet',
-  '/app/parking/tickets': 'parking.tariff',
+  '/app/parking/tickets': 'parking.zones',
   '/app/parking/ticket': 'parking.title',
-  '/app/parking/time-steps': 'parking.extend',
-  '/app/parking/confirm': 'parking.confirmStart',
+  '/app/parking/time-steps': 'parking.timeSteps.title',
+  '/app/parking/confirm': 'parking.confirm.title',
   '/app/parking/success': 'parking.wizard.step5.label',
   '/app/operations/detail': 'ops.detail',
   '/app/operations/unpaid-fines': 'ops.sanciones',
@@ -118,14 +119,7 @@ export class AppShellComponent {
   readonly routeTransitionLoading = signal(false);
   readonly showRouteLoader = computed(() => this.routeTransitionLoading() && this.url().split(/[?#]/)[0].replace(/\/$/, '') !== '/app');
 
-  private readonly url = toSignal(
-    this.router.events.pipe(
-      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
-      map((e) => e.urlAfterRedirects),
-      startWith(this.router.url),
-    ),
-    { initialValue: this.router.url },
-  );
+  private readonly url = currentUrlSignal(this.router);
 
   constructor() {
     void this.initializeSessionData();
@@ -210,6 +204,9 @@ export class AppShellComponent {
       if (operation?.type === OperationType.FINE_PAYMENT) {
         return this.translationService.translate('ops.detail.finePayment');
       }
+    }
+    if (u.startsWith('/app/parking/time-steps') && /[?&]mode=extension(&|$)/.test(u)) {
+      return this.translationService.translate('parking.extend');
     }
     for (const [path, key] of Object.entries(TITLE_KEYS)) {
       if (u.startsWith(path)) return this.translationService.translate(key);

@@ -42,11 +42,11 @@ export class BreadcrumbService {
     const map: Record<string, string> = {
       app: APP_BRAND.name,
       home: 'nav.home',
-      parking: 'nav.park',
+      parking: 'nav.home',
       cities: 'breadcrumb.cities',
       'city-info': 'breadcrumb.cityInfo',
       streets: 'breadcrumb.streets',
-      tickets: 'breadcrumb.tickets',
+      tickets: 'parking.zones',
       'time-steps': 'common.duration',
       confirm: 'common.confirm',
       success: 'parking.wizard.step5.label',

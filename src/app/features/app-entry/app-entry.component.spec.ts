@@ -6,7 +6,7 @@ import { VehicleService } from '../../core/services/vehicle.service';
 import { AppEntryComponent } from './app-entry.component';
 
 describe('AppEntryComponent', () => {
-  it('navigates to home when QueryUserOperationsAPI reports an active parking', async () => {
+  it('navigates to the parking map when there is an active parking', async () => {
     const operations = jasmine.createSpyObj<OperationsService>('OperationsService', ['load'], {
       hasActiveParkingOperations: signal(true).asReadonly(),
     });
@@ -36,10 +36,10 @@ describe('AppEntryComponent', () => {
     const fixture = TestBed.createComponent(AppEntryComponent);
     await fixture.whenStable();
 
-    expect(router.navigate).toHaveBeenCalledOnceWith(['/app/home'], { replaceUrl: true });
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/app/parking'], { replaceUrl: true });
   });
 
-  it('navigates directly to home when there are no vehicles', async () => {
+  it('navigates to the parking map when there are no vehicles', async () => {
     const operations = jasmine.createSpyObj<OperationsService>('OperationsService', ['load'], {
       hasActiveParkingOperations: signal(false).asReadonly(),
     });
@@ -66,7 +66,7 @@ describe('AppEntryComponent', () => {
     const fixture = TestBed.createComponent(AppEntryComponent);
     await fixture.whenStable();
 
-    expect(router.navigate).toHaveBeenCalledOnceWith(['/app/home'], { replaceUrl: true });
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/app/parking'], { replaceUrl: true });
   });
 
   it('navigates to the parking map when there are vehicles and no active parking', async () => {

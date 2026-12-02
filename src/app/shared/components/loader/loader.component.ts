@@ -2,7 +2,9 @@ import { isPlatformBrowser } from '@angular/common';
 import { AfterViewInit, Component, ElementRef, OnDestroy, PLATFORM_ID, ViewChild, effect, inject, input, signal } from '@angular/core';
 import type { AnimationItem } from 'lottie-web';
 
-type LottieLibrary = { loadAnimation: (params: Record<string, unknown>) => AnimationItem };
+interface LottieLibrary {
+  loadAnimation: (params: Record<string, unknown>) => AnimationItem;
+}
 
 let lottieLibrary: Promise<LottieLibrary> | null = null;
 const animationSources = new Map<string, Promise<unknown>>();

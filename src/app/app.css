@@ -1,7 +1,7 @@
 .version-notice {
   position: fixed;
   z-index: 200;
-  inset-block-start: 0.75rem;
+  inset-block-start: calc(0.75rem + env(safe-area-inset-top, 0px));
   inset-inline-end: 0.75rem;
   display: flex;
   flex-wrap: wrap;

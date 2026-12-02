@@ -16,20 +16,11 @@ import { APP_BRAND } from '../../shared/constants/app-brand';
       </div>
       <nav class="sidebar-nav">
         @for (item of navItems; track item.path) {
-          <a
-            [routerLink]="item.path"
-            routerLinkActive="active"
-            ariaCurrentWhenActive="page"
-            [routerLinkActiveOptions]="{ exact: isExactPath(item.path) }"
-            class="sidebar-link"
-          >
+          <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page" class="sidebar-link">
             <span class="nav-icon-pill">
               @switch (item.icon) {
-                @case ('home') {
-                  <app-icon name="home" class="sidebar-icon" [size]="25" [stroke]="false" />
-                }
                 @case ('directions_car') {
-                  <app-icon name="car" class="sidebar-icon" [size]="25" [stroke]="false" />
+                  <app-icon name="carFilled" class="sidebar-icon" [size]="25" [stroke]="false" />
                 }
                 @case ('operations') {
                   <app-icon name="operations" class="sidebar-icon" [size]="25" [stroke]="false" />
@@ -55,8 +46,4 @@ export class SidebarComponent {
 
   readonly brand = APP_BRAND;
   readonly navItems = NAV_ITEMS;
-
-  isExactPath(path: string): boolean {
-    return path === '/app/home';
-  }
 }

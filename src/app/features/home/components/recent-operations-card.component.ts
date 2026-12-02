@@ -1,18 +1,18 @@
 import { joinParts } from '../../../shared/utils/join-parts';
-import { EuroPipe } from '../../../shared/pipes/euro.pipe';
+import { OperationAmountComponent } from '../../../shared/components/operation-amount/operation-amount.component';
 import { Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { OperationIconComponent } from '../../../shared/components/operation-icon/operation-icon.component';
 import { OperationType, OPERATION_TYPE_LABELS } from '../../../shared/models/operation-type';
-import type { Operation } from '../../../shared/models/operation';
+import { isParkingOperation, isFreeParkingOperation, type Operation } from '../../../shared/models/operation';
 import { isAcknowledgedFine } from '../../../core/services/unpaid-fines.service';
 
 @Component({
   selector: 'app-recent-operations-card',
   standalone: true,
-  imports: [EuroPipe, RouterLink, TranslatePipe, OperationIconComponent],
+  imports: [OperationAmountComponent, RouterLink, TranslatePipe, OperationIconComponent],
   template: `
     <div class="card operation-history-card">
       <p class="card-title">{{ 'dashboard.recentOps' | translate }}</p>
@@ -52,18 +52,7 @@ import { isAcknowledgedFine } from '../../../core/services/unpaid-fines.service'
                 <div class="operation-meta">{{ op.cardLabel }}</div>
               }
             </div>
-            <div class="operation-price-date">
-              <span class="operation-date">{{ op.date }}</span>
-              @if (operationTime(op)) {
-                <span class="operation-time">{{ operationTime(op) }}</span>
-              }
-              <div class="operation-amount-row">
-                <span [class]="op.amount > 0 ? 'operation-amount operation-amount-credit' : 'operation-amount operation-amount-debit'">
-                  {{ op.amount > 0 ? '+' : '' }}{{ op.amount | euro }}
-                </span>
-                <span class="operation-chevron" aria-hidden="true"></span>
-              </div>
-            </div>
+            <app-operation-amount [operation]="op" />
           </a>
         }
       </ul>
@@ -83,17 +72,8 @@ export class RecentOperationsCardComponent {
     return op.type === OperationType.REFUND && !!op.plate;
   }
 
-  isParking(op: Operation): boolean {
-    return op.type === OperationType.PARKING || op.type === OperationType.PARKING_EXTENSION;
-  }
-
-  isFreeParking(op: Operation): boolean {
-    return this.isParking(op) && Math.abs(op.amount) < 0.005;
-  }
-
-  operationTime(op: Operation): string {
-    return op.operationTime ?? op.startTime ?? op.endTime ?? '';
-  }
+  readonly isParking = isParkingOperation;
+  readonly isFreeParking = isFreeParkingOperation;
 
   isHistoricFine(op: Operation): boolean {
     return isAcknowledgedFine(op);

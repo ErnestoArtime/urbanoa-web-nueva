@@ -1,3 +1,4 @@
+import { UnparkingDialogComponent } from '../parking/unparking-dialog/unparking-dialog.component';
 import { NO_ERRORS_SCHEMA, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, RouterLink } from '@angular/router';
@@ -67,7 +68,9 @@ describe('HomeComponent parking status progress', () => {
         { provide: NavigationToCarService, useValue: jasmine.createSpyObj('NavigationToCarService', ['open']) },
       ],
     })
-      .overrideComponent(HomeComponent, { set: { imports: [TranslatePipe, RouterLink], schemas: [NO_ERRORS_SCHEMA] } })
+      .overrideComponent(HomeComponent, {
+        set: { imports: [TranslatePipe, RouterLink, UnparkingDialogComponent], schemas: [NO_ERRORS_SCHEMA] },
+      })
       .compileComponents();
 
     const fixture = TestBed.createComponent(HomeComponent);
@@ -170,7 +173,9 @@ describe('HomeComponent parking status progress', () => {
         { provide: NavigationToCarService, useValue: jasmine.createSpyObj('NavigationToCarService', ['open']) },
       ],
     })
-      .overrideComponent(HomeComponent, { set: { imports: [TranslatePipe, RouterLink], schemas: [NO_ERRORS_SCHEMA] } })
+      .overrideComponent(HomeComponent, {
+        set: { imports: [TranslatePipe, RouterLink, UnparkingDialogComponent], schemas: [NO_ERRORS_SCHEMA] },
+      })
       .compileComponents();
 
     const fixture = TestBed.createComponent(HomeComponent);

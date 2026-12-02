@@ -29,7 +29,7 @@
   overflow-y: auto;
 }
 .app-shell-content.with-bottom-nav {
-  padding-bottom: var(--bottom-nav-height);
+  padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
 }
 .app-shell-bottom-nav {
   display: block;

@@ -17,14 +17,6 @@ export class AppEntryComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await Promise.all([this.operationsService.load(), this.vehicleService.load()]);
-    const vehicles = this.vehicleService.vehicles();
-
-    if (vehicles.length === 0) {
-      void this.router.navigate(['/app/home'], { replaceUrl: true });
-      return;
-    }
-
-    const target = this.operationsService.hasActiveParkingOperations() ? '/app/home' : '/app/parking';
-    void this.router.navigate([target], { replaceUrl: true });
+    void this.router.navigate(['/app/parking'], { replaceUrl: true });
   }
 }

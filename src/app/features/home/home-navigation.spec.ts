@@ -123,6 +123,6 @@ describe('Home navigation to actual feature routes', () => {
 
   it('opens all operations and then an operation from the history', async () => {
     await click('.view-all-link', '/app/operations', '.history-list');
-    await click('.history-list a.list-item', '/app/operations/detail/123', '.operation-detail-page');
+    await click('.history-list a.ops-row', '/app/operations/detail/123', '.operation-detail-page');
   });
 });

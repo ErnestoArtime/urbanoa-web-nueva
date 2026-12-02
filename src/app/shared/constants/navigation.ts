@@ -10,8 +10,7 @@ export interface AccountMenuItem extends NavigationItem {
 }
 
 export const NAV_ITEMS: readonly NavigationItem[] = [
-  { path: '/app/home', labelKey: 'nav.home', icon: 'home' },
-  { path: '/app/parking', labelKey: 'nav.park', icon: 'directions_car' },
+  { path: '/app/parking', labelKey: 'nav.home', icon: 'directions_car' },
   { path: '/app/operations', labelKey: 'nav.operations', icon: 'operations' },
   { path: '/app/account', labelKey: 'nav.account', icon: 'account' },
 ] as const;
@@ -58,13 +57,6 @@ export const ACCOUNT_MENU: readonly AccountMenuItem[] = [
     labelKey: 'account.menu.notifications',
     icon: 'notifications',
     groupKey: 'account.menu.group.myAccount',
-  },
-  {
-    key: 'settings',
-    path: '/app/account/settings',
-    labelKey: 'account.menu.settings',
-    icon: 'settings',
-    groupKey: 'account.menu.group.other',
   },
   { key: 'help', path: '/app/account/help', labelKey: 'account.menu.help', icon: 'help', groupKey: 'account.menu.group.other' },
   {

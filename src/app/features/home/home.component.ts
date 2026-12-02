@@ -1,14 +1,14 @@
+import { UnparkingDialogComponent } from '../parking/unparking-dialog/unparking-dialog.component';
 import { apiErrorMessage } from '../../core/http/api-error-key';
-import { formatEuro } from '../../core/utils/euro-format';
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { WalletService } from '../../core/services/wallet.service';
 import { UserService } from '../../core/services/user.service';
 import { OperationsService, type ActiveParking } from '../../core/services/operations.service';
 import { ParkingSessionService } from '../../core/services/parking-session.service';
-import type { UnparkingQuoteResult } from '../../core/services/parking-api.service';
 import { NavigationToCarService } from '../../core/services/navigation-to-car.service';
+import { operationTime } from '../../shared/models/operation';
 import { OperationType } from '../../shared/models/operation-type';
 import { isAcknowledgedFine } from '../../core/services/unpaid-fines.service';
 import { ParkingTicketCardComponent } from '../../shared/components/parking-ticket-card/parking-ticket-card.component';
@@ -17,7 +17,6 @@ import { VehicleSummaryCardComponent } from './components/vehicle-summary-card.c
 import { RecentOperationsCardComponent } from './components/recent-operations-card.component';
 import { ProfileProgressCardComponent } from './components/profile-progress-card.component';
 import { ResultModalComponent } from '../../shared/components/result-modal/result-modal.component';
-import { LoaderComponent } from '../../shared/components/loader/loader.component';
 import { VehicleService } from '../../core/services/vehicle.service';
 import { DashboardApiService } from '../../core/services/dashboard-api.service';
 import { ParkingFlowStore } from '../parking/parking-flow.store';
@@ -39,7 +38,7 @@ interface HomeLoadError {
     RecentOperationsCardComponent,
     ProfileProgressCardComponent,
     ResultModalComponent,
-    LoaderComponent,
+    UnparkingDialogComponent,
   ],
   template: `
     <div class="page">
@@ -95,7 +94,7 @@ interface HomeLoadError {
             } @else if (activeParkings().length === 1) {
               <app-parking-ticket-card
                 [parking]="activeParkings()[0]"
-                (leaveParking)="confirmUnparkFor($event)"
+                (leaveParking)="unparking.open($event.id)"
                 (extendTime)="onExtend($event)"
                 (goToCar)="onGoToCar($event)"
               />
@@ -109,7 +108,7 @@ interface HomeLoadError {
                 @for (parking of activeParkings(); track parking.id) {
                   <app-parking-ticket-card
                     [parking]="parking"
-                    (leaveParking)="confirmUnparkFor($event)"
+                    (leaveParking)="unparking.open($event.id)"
                     (extendTime)="onExtend($event)"
                     (goToCar)="onGoToCar($event)"
                   />
@@ -139,7 +138,7 @@ interface HomeLoadError {
           </div>
         </div>
       }
-      @if (!initialLoading() && !unparkQuerying() && !confirmUnpark() && !unparked() && !unparkError() && loadErrorMessage(); as message) {
+      @if (!initialLoading() && !unparking.active() && loadErrorMessage(); as message) {
         <app-result-modal
           type="error"
           [title]="'ops.fineDetail.errorTitle' | translate"
@@ -148,47 +147,12 @@ interface HomeLoadError {
           (primaryAction)="pendingLoadErrors.set([])"
         />
       }
-      @if (unparked()) {
-        <app-result-modal
-          type="unpark"
-          [title]="'parking.ended' | translate"
-          [message]="(unparkedRefundAmount() > 0 ? 'dashboard.unparkSuccessDetail' : 'dashboard.unparkSuccess') | translate"
-          [primaryText]="'common.accept' | translate"
-          (primaryAction)="dismissUnparked()"
-        />
-      }
-      @if (unparkError(); as error) {
-        <app-result-modal
-          type="error"
-          [title]="'dashboard.unparkError' | translate"
-          [message]="error"
-          [primaryText]="'common.accept' | translate"
-          (primaryAction)="unparkError.set(null)"
-        />
-      }
-      @if (confirmUnpark()) {
-        <app-result-modal
-          type="confirmation"
-          [title]="'dashboard.unpark' | translate"
-          [message]="
-            (pendingUnparkAmount() ?? 0) > 0
-              ? ('dashboard.unparkConfirmDetail' | translate: { amount: formatEuro(pendingUnparkAmount()!) })
-              : ('dashboard.unparkNoRefund' | translate)
-          "
-          [primaryText]="'common.accept' | translate"
-          [secondaryText]="'common.cancel' | translate"
-          (primaryAction)="confirmUnparkAction()"
-          (secondaryAction)="!unparking() && confirmUnpark.set(false)"
-          [busy]="unparking()"
-        />
-      }
-      <app-loader [visible]="unparkQuerying()" [message]="'common.loading' | translate" />
+      <app-unparking-dialog #unparking />
     </div>
   `,
   styleUrl: './home.component.css',
 })
 export class HomeComponent {
-  readonly formatEuro = formatEuro;
   private readonly router = inject(Router);
   readonly walletService = inject(WalletService);
   private readonly operationsService = inject(OperationsService);
@@ -202,7 +166,6 @@ export class HomeComponent {
   readonly user = this.userService.user;
   readonly fullName = computed(() => `${this.user().name} ${this.user().surname}`);
   readonly activeParkings = this.parkingSessionService.activeParkings;
-  readonly unparkError = this.parkingSessionService.unparkError;
   readonly vehicle = this.vehicleService.mainVehicle;
   readonly vehicleLoadFailed = computed(() => this.vehicleService.source?.() === 'error');
   readonly walletLoadFailed = computed(() => !this.walletService.balanceAvailable() && !!this.walletService.lastError());
@@ -238,66 +201,15 @@ export class HomeComponent {
       .sort((a, b) => {
         const dateDiff = this.toDateValue(b.date) - this.toDateValue(a.date);
         if (dateDiff !== 0) return dateDiff;
-        return (b.operationTime ?? b.startTime ?? b.endTime ?? '').localeCompare(a.operationTime ?? a.startTime ?? a.endTime ?? '');
+        return operationTime(b).localeCompare(operationTime(a));
       });
     return list.slice(0, 3);
   });
   readonly initialLoading = computed(() => this.dashboardApi.source() === 'idle');
   readonly parkingStatusLoading = this.operationsService.activeLoading;
-  readonly unparked = signal(false);
-  readonly unparkedRefundAmount = signal(0);
-  readonly confirmUnpark = signal(false);
-  readonly unparking = signal(false);
-  readonly unparkQuerying = signal(false);
-  readonly pendingUnparkAmount = signal<number | null>(null);
-  private pendingUnparkId = '';
-  private pendingUnparkQuote: UnparkingQuoteResult | undefined;
 
   constructor() {
     void this.dashboardApi.load();
-  }
-
-  async confirmUnparkFor(parking: ActiveParking): Promise<void> {
-    if (this.unparkQuerying()) return;
-    this.unparkQuerying.set(true);
-    this.unparkError.set(null);
-    try {
-      this.pendingUnparkId = parking.id;
-      const quote = await this.parkingSessionService.quoteUnparking(parking.id);
-      if (!quote.success) {
-        this.unparkError.set(apiErrorMessage(quote.error, this.translations, {}, 'parking.unparking.quoteError'));
-        return;
-      }
-      this.pendingUnparkQuote = quote;
-      this.pendingUnparkAmount.set(quote.refundAmount ?? 0);
-      this.confirmUnpark.set(true);
-    } finally {
-      this.unparkQuerying.set(false);
-    }
-  }
-
-  async confirmUnparkAction(): Promise<void> {
-    if (!this.confirmUnpark() || this.unparking()) return;
-    this.unparking.set(true);
-    try {
-      if (await this.parkingSessionService.leaveParking(this.pendingUnparkId, this.pendingUnparkQuote)) {
-        this.unparkedRefundAmount.set(this.pendingUnparkAmount() ?? 0);
-        this.unparked.set(true);
-      }
-    } catch (error) {
-      this.unparkError.set(apiErrorMessage(error, this.translations, {}, 'dashboard.unparkError'));
-    } finally {
-      this.confirmUnpark.set(false);
-      this.pendingUnparkId = '';
-      this.pendingUnparkQuote = undefined;
-      this.pendingUnparkAmount.set(null);
-      this.unparking.set(false);
-    }
-  }
-
-  dismissUnparked(): void {
-    this.unparked.set(false);
-    this.unparkedRefundAmount.set(0);
   }
 
   onExtend(parking: ActiveParking): void {

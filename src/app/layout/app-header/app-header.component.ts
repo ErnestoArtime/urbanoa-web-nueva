@@ -37,6 +37,13 @@ export class AppHeaderComponent {
 
   goBack(): void {
     const current = this.router.url.split('?')[0];
+    if (current === '/app/parking/streets') {
+      const { origin, city, cityId, cityName, plate, vehicleId } = this.router.parseUrl(this.router.url).queryParams;
+      const destination = origin === 'map' ? '/app/parking' : '/app/parking/cities';
+      void this.router.navigate([destination], { queryParams: { city, cityId, cityName, plate, vehicleId } });
+      return;
+    }
+
     const previousSteps: Record<string, string> = {
       '/app/parking/tickets': '/app/parking',
       '/app/parking/ticket': '/app/parking/tickets',

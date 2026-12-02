@@ -39,7 +39,6 @@
 .result-icon.success {
   color: var(--color-success-icon);
 }
-.result-icon.error,
 .result-icon.delete {
   color: var(--color-error-icon);
 }
