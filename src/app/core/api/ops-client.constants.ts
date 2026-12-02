@@ -6,9 +6,6 @@ export const OPS_OPERATING_SYSTEMS = {
 
 export const OPS_OPERATING_SYSTEM = OPS_OPERATING_SYSTEMS.web;
 
-// Keep the legacy value for flows without a verified successful web operation.
-export const OPS_UNVERIFIED_OPERATING_SYSTEM = OPS_OPERATING_SYSTEMS.android;
-
 // Web login, parking, extension and unparking were verified against OPS on
 // 2026-10-02. Swagger still needs to document web support for confirmations.
 export const OPS_PARKING_SESSION_OPERATING_SYSTEM = OPS_OPERATING_SYSTEM;

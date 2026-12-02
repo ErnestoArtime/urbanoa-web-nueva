@@ -210,7 +210,11 @@ describe('UnpaidFinesService fines listing rules', () => {
   };
 
   function configure(fine: Operation) {
-    const operations = { operations: signal([fine]).asReadonly(), historyOperations: signal(null), load: jasmine.createSpy('load').and.resolveTo() };
+    const operations = {
+      operations: signal([fine]).asReadonly(),
+      historyOperations: signal(null),
+      load: jasmine.createSpy('load').and.resolveTo(),
+    };
     localStorage.clear();
     TestBed.configureTestingModule({
       providers: [

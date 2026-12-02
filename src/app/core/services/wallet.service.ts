@@ -1,7 +1,7 @@
 import { DestroyRef, computed, inject, Injectable, signal } from '@angular/core';
 import { OpsApiClient } from '../api/ops-api-client.service';
 import { OpsApiError } from '../api/ops-api.types';
-import { getOpsCloudToken, OPS_UNVERIFIED_OPERATING_SYSTEM } from '../api/ops-client.constants';
+import { getOpsCloudToken, OPS_OPERATING_SYSTEM } from '../api/ops-client.constants';
 import { OPS_ENDPOINTS } from '../api/ops-endpoints';
 import { OpsSessionService } from '../api/ops-session.service';
 import { generateUuid } from '../utils/generate-uuid';
@@ -297,7 +297,7 @@ export class WalletService {
         {
           contractId: 0,
           cloudToken: cloudToken.trim() || getOpsCloudToken(),
-          operatingSystem: OPS_UNVERIFIED_OPERATING_SYSTEM,
+          operatingSystem: OPS_OPERATING_SYSTEM,
           amount: this.toCents(value),
           simulate: 0,
         },

@@ -8,6 +8,7 @@ import { ConnectivityService } from '../services/connectivity.service';
 import { OPS_ENDPOINTS } from './ops-endpoints';
 
 const SESSION_EXPIRED_ERROR_CODES = new Set([-23, -231]);
+const APP_VERSION_REJECTED_ERROR_CODE = -27;
 const AMBIGUOUS_WRITE_ERROR_CODES = new Set([-9, -12, -13]);
 // Reads of account data: OPS answers -9 instead of -23 when another login invalidated the token.
 const SESSION_BOUND_READS = new Set<string>([
@@ -273,6 +274,10 @@ export class OpsApiClient {
 
   private localizedBackendMessage(error: OpsApiEnvelope<unknown>['error'], endpoint: string): string {
     if (!error) return `${endpoint}: error del servicio`;
+    if (error.code === APP_VERSION_REJECTED_ERROR_CODE) {
+      console.error('[OPS API] Respuesta incoherente: OPS rechaza la versión de la web con -27', { endpoint, error });
+      return this.translation.translate('errors.opsVersionRejected');
+    }
     const messages: Record<string, string | undefined> = {
       es: error.message_ES,
       eu: error.message_EU,

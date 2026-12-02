@@ -99,6 +99,7 @@ describe('UserService', () => {
     expect(endpoint).toBe('OPSWebServicesUrbAPI/UpdateUserAPI');
     expect(body).toEqual(
       jasmine.objectContaining({
+        operatingSystem: 3,
         names: 'Andoni',
         firstSurname: 'Lopez',
         secondSurname: '',

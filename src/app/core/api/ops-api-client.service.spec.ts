@@ -4,6 +4,7 @@ import { OpsSessionService } from './ops-session.service';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ConnectivityService } from '../services/connectivity.service';
+import { TranslationService } from '../services/translation.service';
 import { WindowSessionService } from '../services/window-session.service';
 import { OPS_ENDPOINTS } from './ops-endpoints';
 
@@ -140,10 +141,14 @@ describe('OpsApiClient', () => {
   });
 
   it('rejects a late authenticated response after another window takes ownership', async () => {
-    TestBed.inject(WindowSessionService).activate();
+    const windowSession = TestBed.inject(WindowSessionService);
+    windowSession.activate();
+    const owner = windowSession.paymentOwner();
     TestBed.inject(OpsSessionService).setToken('old-token');
     spyOn(globalThis, 'fetch').and.callFake(async () => {
-      const key = Object.keys(localStorage).find((item) => item.startsWith('urbanoa.auth.active-window.'))!;
+      const key = Object.keys(localStorage).find(
+        (item) => item.startsWith('urbanoa.auth.active-window.') && localStorage.getItem(item) === owner,
+      )!;
       localStorage.setItem(key, 'other-window');
       return new Response(JSON.stringify({ value: { balance: 999 }, isSuccess: true, error: null }), { status: 200 });
     });
@@ -218,6 +223,35 @@ describe('OpsApiClient', () => {
     try {
       await expectAsync(client.get('QueryUserPlatesAPI')).toBeRejectedWithError(OpsApiError, 'Login inválido, token caducado');
       expect(sessionExpired).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener('urbanoa:session-expired', sessionExpired);
+    }
+  });
+
+  it('reports -27 as an inconsistent backend answer instead of relaying the app update message', async () => {
+    const sessionExpired = jasmine.createSpy('sessionExpired');
+    window.addEventListener('urbanoa:session-expired', sessionExpired);
+    const logError = spyOn(console, 'error');
+    const expected = TestBed.inject(TranslationService).translate('errors.opsVersionRejected');
+    const outdated = (status: number) =>
+      new Response(
+        JSON.stringify({ value: null, isSuccess: false, error: { code: -27, type: 4, message_ES: 'Actualiza la aplicación' } }),
+        {
+          status,
+          headers: { 'Content-Type': 'application/json' },
+        },
+      );
+    spyOn(globalThis, 'fetch').and.returnValues(Promise.resolve(outdated(200)), Promise.resolve(outdated(400)));
+
+    try {
+      await expectAsync(client.post(OPS_ENDPOINTS.auth.login, {})).toBeRejectedWith(
+        jasmine.objectContaining({ kind: 'backend', message: expected, backendError: jasmine.objectContaining({ code: -27 }) }),
+      );
+      await expectAsync(client.post(OPS_ENDPOINTS.parking.confirmParking, {})).toBeRejectedWith(
+        jasmine.objectContaining({ kind: 'http', status: 400, message: expected }),
+      );
+      expect(logError).toHaveBeenCalledTimes(2);
+      expect(sessionExpired).not.toHaveBeenCalled();
     } finally {
       window.removeEventListener('urbanoa:session-expired', sessionExpired);
     }
