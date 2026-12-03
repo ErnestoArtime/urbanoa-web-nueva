@@ -9,7 +9,7 @@ import { TranslatePipe } from '../../pipes/translate.pipe';
   imports: [AppIconComponent, TranslatePipe],
   template: `
     <article class="payment-method-card card" [class.default-card]="isDefault()">
-      <span class="payment-icon"><app-icon name="paymentMethod" [size]="22" [stroke]="false" /></span>
+      <span class="payment-icon"><app-icon name="paymentMethod" [size]="24" [stroke]="false" /></span>
       <div class="payment-body">
         <strong>{{ card().brand }} •••• {{ card().last4 }}</strong>
         <span>{{ card().cardholderName }} · {{ card().expiryDate }}</span>

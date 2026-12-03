@@ -1,7 +1,7 @@
 import { OpsApiError } from '../../../core/api/ops-api.types';
 import { ConnectivityService } from '../../../core/services/connectivity.service';
 import { apiErrorMessage } from '../../../core/http/api-error-key';
-import { formatEuroNumber } from '../../../core/utils/euro-format';
+import { formatEuro } from '../../../core/utils/euro-format';
 import { PaymentChallengeService } from '../../../core/services/payment-challenge.service';
 import { TranslationService } from '../../../core/services/translation.service';
 
@@ -137,6 +137,6 @@ export class AccountRefundComponent {
     }
   }
   formatAmount(amount: number): string {
-    return formatEuroNumber(amount);
+    return formatEuro(amount);
   }
 }

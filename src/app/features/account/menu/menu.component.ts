@@ -1,3 +1,5 @@
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AccountStoreLinksService } from '../account-store-links.service';
 import { EuroPipe } from '../../../shared/pipes/euro.pipe';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
@@ -27,6 +29,7 @@ import { legalContentPath, type LegalContentType } from '../../../core/utils/leg
 
 @Component({
   selector: 'app-account-menu',
+  providers: [AccountStoreLinksService],
   imports: [
     EuroPipe,
     RouterLink,
@@ -206,8 +209,8 @@ import { legalContentPath, type LegalContentType } from '../../../core/utils/leg
       </aside>
     </div>
 
-    @if (toast()) {
-      <div class="toast">{{ toast() }}</div>
+    @if (storeLinks.toast()) {
+      <div class="toast">{{ storeLinks.toast() }}</div>
     }
   `,
   styleUrl: './menu.component.css',
@@ -230,7 +233,7 @@ export class AccountMenuComponent implements OnInit {
   readonly helpUrl = computed(() => this.legalUrl('help'));
   readonly termsUrl = computed(() => this.legalUrl('terms'));
   readonly privacyUrl = computed(() => this.legalUrl('privacy'));
-  readonly toast = signal('');
+  protected readonly storeLinks = inject(AccountStoreLinksService);
 
   private legalUrl(type: LegalContentType): string {
     return `${environment.externalContentBaseUrl}${legalContentPath(type, this.translationService.currentLang$())}`;
@@ -238,7 +241,7 @@ export class AccountMenuComponent implements OnInit {
 
   constructor() {
     this.syncFromUrl(this.router.url);
-    this.router.events.subscribe((event) => {
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (event instanceof NavigationEnd) this.syncFromUrl(event.urlAfterRedirects);
     });
   }
@@ -261,12 +264,8 @@ export class AccountMenuComponent implements OnInit {
   };
 
   select(path: string | null): void {
-    if (path === 'share') {
-      this.shareApp();
-      return;
-    }
-    if (path === 'review') {
-      this.rateApp();
+    if (path === 'share' || path === 'review') {
+      void this.storeLinks.open(path);
       return;
     }
     this.selected.set(path);
@@ -285,35 +284,6 @@ export class AccountMenuComponent implements OnInit {
       this.vehiclesSub.set(null);
       this.paymentSub.set(null);
     }
-  }
-
-  private async shareApp(): Promise<void> {
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: this.brand.name,
-          text: this.translationService.translate('account.shareText', { brand: this.brand.name }),
-          url: this.brand.storeUrl,
-        });
-      } catch {
-        /* user dismissed share */
-      }
-    } else {
-      try {
-        await navigator.clipboard.writeText(this.brand.storeUrl);
-        this.showToast(this.translationService.translate('account.linkCopied'));
-      } catch {
-        /* clipboard unavailable */
-      }
-    }
-  }
-
-  private rateApp(): void {
-    window.open(this.brand.storeUrl, '_blank');
-  }
-
-  private showToast(msg: string): void {
-    this.toast.set(msg);
   }
 
   private syncFromUrl(url: string): void {

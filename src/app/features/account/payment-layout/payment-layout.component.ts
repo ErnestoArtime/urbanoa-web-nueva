@@ -1,3 +1,5 @@
+import { wideLayoutSignal } from '../../../layout/split-view/wide-layout';
+import { currentUrlSignal } from '../../../core/utils/current-url';
 import { OpsApiError } from '../../../core/api/ops-api.types';
 import { OPS_ENDPOINTS } from '../../../core/api/ops-endpoints';
 import { apiErrorMessage } from '../../../core/http/api-error-key';
@@ -8,10 +10,7 @@ import { AccountRechargeComponent } from '../recharge/recharge.component';
 import { AccountRefundComponent } from '../refund/refund.component';
 import { Component, computed, HostListener, inject, input, OnInit, signal, ViewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { NavigationEnd, Router } from '@angular/router';
-import { Observable } from 'rxjs';
-import { filter, map, startWith } from 'rxjs/operators';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { LoaderComponent } from '../../../shared/components/loader/loader.component';
 import { SplitViewComponent } from '../../../layout/split-view/split-view.component';
@@ -252,33 +251,12 @@ export class PaymentLayoutComponent implements OnInit {
     const position = this.cardMenuPosition();
     return position ? { top: `${position.top}px`, left: `${position.left}px`, 'max-height': `${position.maxHeight}px` } : {};
   }
-  private readonly url = toSignal(
-    this.router.events.pipe(
-      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
-      map((e) => e.urlAfterRedirects),
-      startWith(this.router.url),
-    ),
-    { initialValue: this.router.url },
-  );
+  private readonly url = currentUrlSignal(this.router);
   ngOnInit(): void {
     this.walletErrorDismissed.set(false);
     void this.walletService.load();
   }
-  private readonly wideLayout = toSignal(
-    new Observable<boolean>((subscriber) => {
-      if (typeof window === 'undefined') {
-        subscriber.next(false);
-        subscriber.complete();
-        return;
-      }
-      const query = window.matchMedia('(min-width: 960px)');
-      subscriber.next(query.matches);
-      const onChange = (event: MediaQueryListEvent) => subscriber.next(event.matches);
-      query.addEventListener('change', onChange);
-      return () => query.removeEventListener('change', onChange);
-    }),
-    { initialValue: typeof window !== 'undefined' && window.matchMedia('(min-width: 960px)').matches },
-  );
+  private readonly wideLayout = wideLayoutSignal();
   isChildRoute = () => {
     if (this.wideLayout()) return false;
     const path = this.url().split('?')[0].replace(/\/$/, '');

@@ -1,10 +1,9 @@
+import { wideLayoutSignal } from '../../../layout/split-view/wide-layout';
+import { currentUrlSignal } from '../../../core/utils/current-url';
 import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
 import { Component, computed, HostListener, inject, OnInit, signal } from '@angular/core';
-import { RouterLink, NavigationEnd, Router } from '@angular/router';
-import { Observable } from 'rxjs';
-import { filter, map, startWith } from 'rxjs/operators';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { RouterLink, Router } from '@angular/router';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { SplitViewComponent } from '../../../layout/split-view/split-view.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
@@ -70,7 +69,7 @@ const VIEWPORT_PADDING = 8;
               <li class="list-item vehicle-item">
                 <div class="vehicle-item-row">
                   <div class="vehicle-link">
-                    <span class="vehicle-icon-wrap"><app-icon name="car" class="vehicle-icon" [size]="22" [stroke]="false" /></span>
+                    <span class="vehicle-icon-wrap"><app-icon name="car" class="vehicle-icon" [size]="24" [stroke]="false" /></span>
                     <div class="list-item-content">
                       <div class="list-item-title">{{ v.plate }}</div>
                       <div class="list-item-subtitle">
@@ -197,29 +196,8 @@ export class VehiclesLayoutComponent implements OnInit {
   readonly actionFailed = signal(false);
   readonly actionError = signal<unknown>(null);
   private readonly router = inject(Router);
-  private readonly url = toSignal(
-    this.router.events.pipe(
-      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
-      map((e) => e.urlAfterRedirects),
-      startWith(this.router.url),
-    ),
-    { initialValue: this.router.url },
-  );
-  readonly wideLayout = toSignal(
-    new Observable<boolean>((subscriber) => {
-      if (typeof window === 'undefined') {
-        subscriber.next(false);
-        subscriber.complete();
-        return;
-      }
-      const query = window.matchMedia('(min-width: 960px)');
-      subscriber.next(query.matches);
-      const onChange = (event: MediaQueryListEvent) => subscriber.next(event.matches);
-      query.addEventListener('change', onChange);
-      return () => query.removeEventListener('change', onChange);
-    }),
-    { initialValue: typeof window !== 'undefined' && window.matchMedia('(min-width: 960px)').matches },
-  );
+  private readonly url = currentUrlSignal(this.router);
+  readonly wideLayout = wideLayoutSignal();
   isChildRoute = () => {
     const u = this.url();
     return u.includes('/vehicles/add');

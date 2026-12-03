@@ -9,12 +9,10 @@
 .vehicle-icon {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 24px;
+  height: 24px;
   flex: none;
-  border-radius: 50%;
-  background: var(--color-accent-soft);
-  color: var(--color-primary-dark);
+  color: var(--color-text-muted);
 }
 .vehicle-body {
   display: flex;

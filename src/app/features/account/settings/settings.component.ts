@@ -1,3 +1,5 @@
+import { PreferredCityService } from '../../../core/services/preferred-city.service';
+import { CityListComponent } from '../../../shared/components/city-list/city-list.component';
 import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
 import { Component, inject, signal } from '@angular/core';
@@ -16,7 +18,7 @@ interface LocationMessage {
 
 @Component({
   selector: 'app-account-settings',
-  imports: [OpsErrorModalComponent, AppIconComponent, TranslatePipe, DetailPanelHeaderComponent, LoaderComponent],
+  imports: [CityListComponent, OpsErrorModalComponent, AppIconComponent, TranslatePipe, DetailPanelHeaderComponent, LoaderComponent],
   template: `
     <app-loader [visible]="savingCity()" [message]="'common.loading' | translate" />
     <div class="page account-static-page settings-page">
@@ -72,21 +74,7 @@ interface LocationMessage {
           <div class="modal city-picker-modal" (click)="$event.stopPropagation()">
             <h3>{{ 'account.settings.location.cityPickerTitle' | translate }}</h3>
             <p>{{ 'account.settings.location.cityPickerDesc' | translate }}</p>
-            <div class="city-list">
-              @for (city of municipios(); track city.id) {
-                <button
-                  type="button"
-                  class="city-option"
-                  [class.selected]="selectedCity()?.id === city.id"
-                  [attr.aria-pressed]="selectedCity()?.id === city.id"
-                  [disabled]="savingCity()"
-                  (click)="selectedCity.set(city)"
-                >
-                  <span>{{ city.nombre }}</span
-                  ><small>{{ city.provincia }}</small>
-                </button>
-              }
-            </div>
+            <app-city-list class="city-list" [cities]="municipios()" [(selected)]="selectedCity" [disabled]="savingCity()" />
             @if (!requestError() && locationMessage(); as msg) {
               <p class="inline-message" role="status">{{ msg.key | translate: msg.params }}</p>
             }
@@ -116,6 +104,7 @@ interface LocationMessage {
 export class AccountSettingsComponent {
   readonly requestError = signal<unknown>(null);
   readonly locationService = inject(LocationSettingsService);
+  private readonly preferredCity = inject(PreferredCityService);
   private readonly citiesService = inject(CitiesService);
   readonly userService = inject(UserService);
   readonly municipios = signal<Municipio[]>([]);
@@ -185,19 +174,8 @@ export class AccountSettingsComponent {
     this.requestError.set(null);
     this.savingCity.set(true);
     try {
-      const contractId = this.citiesService.contractIdFor(id);
-      this.locationService.setPreferredCity(id, name, contractId, true);
-      const savedSettings = this.locationService.settings();
-      // TODO(OPS): QueryUserAPI still returns contractId=0 after a successful update.
-      // Keep the account-scoped local preference pending until OPS confirms it.
-      try {
-        const result = await this.userService.updatePreferredContract(contractId);
-        if (result.success) this.locationService.confirmPreferredCitySync(savedSettings);
-        else this.requestError.set(this.userService.lastError());
-      } catch (error) {
-        this.requestError.set(error);
-        // Remote failure must not block a municipality already saved locally.
-      }
+      const { syncError } = await this.preferredCity.save(id, name);
+      this.requestError.set(syncError);
       this.showCityPicker.set(false);
       this.locationMessage.set({
         key: this.locationService.settings().preferredCitySyncPending

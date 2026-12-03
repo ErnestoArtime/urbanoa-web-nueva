@@ -37,12 +37,10 @@
 .vehicle-icon-wrap {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 24px;
+  height: 24px;
   flex: none;
-  border-radius: var(--radius-md);
-  background: var(--color-accent-soft);
-  color: var(--color-primary);
+  color: var(--color-text-muted);
 }
 app-icon.vehicle-icon {
   display: grid;

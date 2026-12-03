@@ -69,11 +69,10 @@ textarea.form-input {
 .attachment-icon {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-  background: var(--color-thread-icon-surface);
-  color: var(--color-primary-dark);
+  width: 24px;
+  height: 24px;
+  flex: none;
+  color: var(--color-text-muted);
 }
 .attachment-actions {
   display: grid;

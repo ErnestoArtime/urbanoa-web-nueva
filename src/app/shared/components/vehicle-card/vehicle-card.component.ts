@@ -10,7 +10,7 @@ import { TranslationService } from '../../../core/services/translation.service';
   imports: [AppIconComponent, TranslatePipe],
   template: `
     <article class="vehicle-card card" [class.parked]="parked()">
-      <span class="vehicle-icon"><app-icon name="car" [size]="22" [stroke]="false" /></span>
+      <span class="vehicle-icon"><app-icon name="car" [size]="24" [stroke]="false" /></span>
       <div class="vehicle-body">
         <strong>{{ vehicle().plate }}</strong>
         <span>{{ subtitle() }}</span>

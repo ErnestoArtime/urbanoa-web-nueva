@@ -68,14 +68,13 @@
 .thread-icon {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 13px;
-  background: var(--color-thread-icon-surface);
-  color: var(--color-primary-dark);
+  width: 24px;
+  height: 24px;
+  flex: none;
+  color: var(--color-text-muted);
 }
 .thread-card.unread .thread-icon {
-  background: var(--color-accent-soft);
+  color: var(--color-primary);
 }
 .thread-copy {
   display: flex;
@@ -145,30 +144,23 @@
   padding: 2rem 1.5rem;
   text-align: center;
 }
-.empty-icon {
+.empty-glow {
   display: grid;
   place-items: center;
-  width: 72px;
-  height: 72px;
-  margin-bottom: 1rem;
-  border-radius: 24px;
-  background: var(--color-thread-icon-surface);
-  color: var(--color-primary);
+  width: min(100%, 320px);
+  aspect-ratio: 1;
+  margin-bottom: 0.5rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(219 229 222 / 0.3) 55%, transparent 70%);
 }
-.support-empty h2 {
-  font-size: var(--text-lg);
-}
-.support-empty p {
-  max-width: 26rem;
-  margin-top: 0.35rem;
-  color: var(--color-text-muted);
-  line-height: var(--line-readable);
+.empty-illustration {
+  color: #404944;
 }
 .support-fab {
   position: fixed;
   z-index: 20;
   right: 1.15rem;
-  bottom: calc(var(--bottom-nav-height) + 1rem);
+  bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 1rem);
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;

@@ -65,15 +65,15 @@ import { LoaderComponent } from '../../../shared/components/loader/loader.compon
           </div>
         }
       } @else if (!support.loading() && support.source() === 'remote') {
-        <section class="support-empty card">
-          <span class="empty-icon"><svg lucideMessageCircle size="34" strokeWidth="1.8" aria-hidden="true"></svg></span>
-          <h2>{{ 'account.support.emptyTitle' | translate }}</h2>
-          <p>{{ 'account.support.emptyDetail' | translate }}</p>
+        <section class="support-empty" role="img" [attr.aria-label]="'account.support.emptyTitle' | translate">
+          <span class="empty-glow" aria-hidden="true">
+            <app-icon class="empty-illustration" name="supportEmpty" [size]="192" [stroke]="false" />
+          </span>
         </section>
       }
 
       <a class="support-fab" routerLink="/app/account/support/new" [attr.aria-label]="'account.support.newMessage' | translate">
-        <app-icon name="plus" [size]="24" [stroke]="false" />
+        <app-icon name="edit" [size]="24" [stroke]="false" />
         <span>{{ 'account.support.newMessage' | translate }}</span>
       </a>
     </div>

@@ -1,23 +1,23 @@
+import { EuroPipe } from '../../../shared/pipes/euro.pipe';
+import { WalletService } from '../../../core/services/wallet.service';
+import { AccountStoreLinksService } from '../account-store-links.service';
+import { currentUrlSignal } from '../../../core/utils/current-url';
 import { apiErrorMessage } from '../../../core/http/api-error-key';
 import { LoaderComponent } from '../../../shared/components/loader/loader.component';
 import { ResultModalComponent } from '../../../shared/components/result-modal/result-modal.component';
-import { EuroPipe } from '../../../shared/pipes/euro.pipe';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { filter, map, startWith } from 'rxjs/operators';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { ACCOUNT_MENU } from '../../../shared/constants/navigation';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
 import { SplitViewComponent } from '../../../layout/split-view/split-view.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
-import { APP_BRAND } from '../../../shared/constants/app-brand';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserService } from '../../../core/services/user.service';
-import { WalletService } from '../../../core/services/wallet.service';
 import { TranslationService } from '../../../core/services/translation.service';
 
 @Component({
   selector: 'app-account-shell',
+  providers: [AccountStoreLinksService],
   imports: [
     EuroPipe,
     RouterLink,
@@ -37,16 +37,16 @@ import { TranslationService } from '../../../core/services/translation.service';
       <div splitList class="account-master">
         <h1 class="page-title">{{ 'account.title' | translate }}</h1>
         <div class="account-profile">
-          <span class="account-avatar">{{ user().name.charAt(0) }}</span>
+          <span class="account-avatar"><app-icon name="myAccount" [size]="24" [stroke]="false" /></span>
           <div>
-            <strong>{{ user().name }} {{ user().surname }}</strong
-            ><span>{{ user().email }}</span
-            ><span>{{ walletService.balance() | euro }}</span>
+            @if (user().name) {
+              <small>{{ user().name }} {{ user().surname }}</small>
+            }
+            <strong>{{ user().email }}</strong>
+            @if (walletService.balanceAvailable()) {
+              <span>{{ walletService.balance() | euro }}</span>
+            }
           </div>
-        </div>
-        <div class="card wallet-card mb-2 mobile-wallet">
-          <p>{{ 'account.walletBalance' | translate }}</p>
-          <p class="wallet-balance">{{ walletService.balance() | euro }}</p>
         </div>
         <ul class="list account-list">
           @for (item of menu; track item.key; let i = $index) {
@@ -54,12 +54,12 @@ import { TranslationService } from '../../../core/services/translation.service';
               <li class="menu-group">{{ group | translate }}</li>
             }
             @if (item.key === 'share' || item.key === 'review') {
-              <button type="button" class="list-item account-item" (click)="handleAction(item.key)">
-                <app-icon [name]="item.icon" class="account-item-icon" [stroke]="false" />
+              <button type="button" class="list-item account-item" (click)="storeLinks.open(item.key)">
+                <span class="account-item-icon-wrap"><app-icon [name]="item.icon" class="account-item-icon" [stroke]="false" /></span>
                 <div class="list-item-content">
                   <div class="list-item-title">{{ item.labelKey | translate }}</div>
                 </div>
-                <span class="list-item-chevron"><app-icon name="chevrolenRight" [size]="22" [stroke]="false" /></span>
+                <span class="list-item-chevron"><app-icon name="arrowRight" [size]="24" [stroke]="false" /></span>
               </button>
             } @else {
               <a
@@ -68,25 +68,27 @@ import { TranslationService } from '../../../core/services/translation.service';
                 routerLinkActive="active"
                 [routerLinkActiveOptions]="{ exact: item.path === '/app/account' }"
               >
-                <app-icon [name]="item.icon" class="account-item-icon" [stroke]="false" />
+                <span class="account-item-icon-wrap">
+                  <app-icon [name]="item.icon" class="account-item-icon" [stroke]="false" />
+                  @if (hasWarning(item.key)) {
+                    <span class="account-warning-dot" role="img" [attr.aria-label]="'account.incompleteData' | translate"></span>
+                  }
+                </span>
                 <div class="list-item-content">
                   <div class="list-item-title">{{ item.labelKey | translate }}</div>
                 </div>
-                @if (hasWarning(item.key)) {
-                  <span class="account-warning-dot" role="img" [attr.aria-label]="'account.incompleteData' | translate"></span>
-                }
-                <span class="list-item-chevron"><app-icon name="chevrolenRight" [size]="22" [stroke]="false" /></span>
+                <span class="list-item-chevron"><app-icon name="arrowRight" [size]="24" [stroke]="false" /></span>
               </a>
             }
           }
         </ul>
         <button type="button" class="account-logout" (click)="logout()">
-          <app-icon name="logout" class="logout-icon" [size]="18" [stroke]="false" />
           {{ 'account.logout' | translate }}
+          <app-icon name="logout" class="logout-icon" [size]="24" [stroke]="false" />
         </button>
         <button type="button" class="account-logout account-delete" (click)="confirmingDelete.set(true)">
-          <app-icon name="delete" class="logout-icon" [size]="18" [stroke]="false" />
           {{ 'account.deleteAccount.action' | translate }}
+          <app-icon name="delete" class="logout-icon" [size]="24" [stroke]="false" />
         </button>
       </div>
     </app-split-view>
@@ -112,8 +114,8 @@ import { TranslationService } from '../../../core/services/translation.service';
     }
     <app-loader [visible]="deleting()" [message]="'common.loading' | translate" />
 
-    @if (toast()) {
-      <div class="toast">{{ toast() }}</div>
+    @if (storeLinks.toast()) {
+      <div class="toast">{{ storeLinks.toast() }}</div>
     }
   `,
   styleUrl: './account-shell.component.css',
@@ -126,20 +128,12 @@ export class AccountShellComponent implements OnInit {
   readonly walletService = inject(WalletService);
   readonly menu = ACCOUNT_MENU;
   readonly user = this.userService.user;
-  readonly brand = APP_BRAND;
-  readonly toast = signal('');
+  protected readonly storeLinks = inject(AccountStoreLinksService);
   readonly confirmingDelete = signal(false);
   readonly deleting = signal(false);
   readonly deleteError = signal('');
 
-  private readonly url = toSignal(
-    this.router.events.pipe(
-      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
-      map((e) => e.urlAfterRedirects),
-      startWith(this.router.url),
-    ),
-    { initialValue: this.router.url },
-  );
+  private readonly url = currentUrlSignal(this.router);
 
   readonly profileIncomplete = computed(() => {
     const user = this.user();
@@ -160,9 +154,8 @@ export class AccountShellComponent implements OnInit {
 
   ngOnInit(): void {
     void this.userService.load();
+    if (!this.walletService.loading()) void this.walletService.load({ balanceOnly: true });
   }
-
-  readonly STORE_URL = APP_BRAND.storeUrl;
 
   readonly itemGroupLabel = (index: number) => {
     const item = this.menu[index];
@@ -186,42 +179,5 @@ export class AccountShellComponent implements OnInit {
 
   logout(): void {
     void this.authService.logout();
-  }
-
-  handleAction(key: string): void {
-    if (key === 'share') {
-      this.shareApp();
-    } else if (key === 'review') {
-      this.rateApp();
-    }
-  }
-
-  private async shareApp(): Promise<void> {
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: this.brand.name,
-          text: this.translationService.translate('account.shareText', { brand: this.brand.name }),
-          url: this.STORE_URL,
-        });
-      } catch {
-        /* user dismissed share */
-      }
-    } else {
-      try {
-        await navigator.clipboard.writeText(this.STORE_URL);
-        this.showToast(this.translationService.translate('account.linkCopied'));
-      } catch {
-        /* clipboard unavailable */
-      }
-    }
-  }
-
-  private rateApp(): void {
-    window.open(this.STORE_URL, '_blank');
-  }
-
-  private showToast(msg: string): void {
-    this.toast.set(msg);
   }
 }
