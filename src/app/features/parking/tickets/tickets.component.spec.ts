@@ -42,10 +42,51 @@ describe('ParkingTicketsComponent', () => {
     await fixture.whenStable();
     const card = (fixture.nativeElement as HTMLElement).querySelector('.ticket-option-information')!;
     expect(card.querySelector('h2')?.textContent?.trim()).toBe('Zona 2 · Z2 Azul');
-    expect(getComputedStyle(card.querySelector('.ticket-zone-header')!).backgroundColor).toBe('rgb(30, 136, 229)');
+    const header = getComputedStyle(card.querySelector('.ticket-zone-header')!);
+    expect(header.getPropertyValue('--ticket-zone-color').trim()).toBe('#1E88E5');
+    expect(header.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
     expect(card.querySelector('.ticket-behavior p')?.textContent?.trim()).toBe(notice);
     expect(card.querySelector('.ticket-behavior app-icon')).not.toBeNull();
     expect(card.querySelector('.ticket-meta, .ticket-action')).toBeNull();
+  });
+
+  it('renders each tariff with its own area, details and permitted action', async () => {
+    const common = { id: '7', name: 'Rotación', desc: 'Aviso', price: '1,20 €', schedule: '9–20', maxTime: '2 h' };
+    const tariffs = [
+      { ...common, zoneName: 'Zona A', sectorName: 'Sector B', ticketBehavior: 1 },
+      { ...common, zoneName: 'Zona A', sectorName: '', ticketBehavior: 0 },
+      { ...common, zoneName: '', sectorName: 'Sector C', ticketBehavior: 3 },
+      { ...common, zoneName: 'Centro', sectorName: 'Centro', ticketBehavior: 1 },
+      { ...common, id: '0', zoneName: '', sectorName: '', ticketBehavior: 1 },
+    ];
+    TestBed.configureTestingModule({
+      imports: [ParkingTicketsComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        { provide: TranslationService, useValue: { translate: (key: string) => key, currentLang$: () => 'es' } },
+        {
+          provide: ParkingApiService,
+          useValue: { tickets: async () => ({ data: tariffs }), serverNow: () => new Date(), opsDate: () => '' },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(ParkingTicketsComponent);
+    await fixture.whenStable();
+    const cards = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.ticket-option'));
+    expect(cards.map((card) => card.querySelector('h2')?.textContent)).toEqual([
+      'Zona A · Sector B',
+      'Zona A',
+      'Sector C',
+      'Centro · Centro',
+      undefined,
+    ]);
+    expect(cards.map((card) => !!card.querySelector('.ticket-action'))).toEqual([true, false, false, true, false]);
+    expect(cards.map((card) => !!card.querySelector('.ticket-behavior'))).toEqual([false, true, true, false, true]);
+    expect(cards[1].querySelector('.ticket-behavior app-icon')).toBeNull();
+    expect(cards[2].querySelector('.ticket-behavior app-icon')).not.toBeNull();
+    expect(cards[2].textContent).toContain('1,20 €');
+    expect(cards[4].querySelector('.ticket-name, .ticket-schedule')).toBeNull();
   });
 
   it('reloads tariffs after a confirmed language change and discards a late previous-language result', async () => {
@@ -79,8 +120,13 @@ describe('ParkingTicketsComponent', () => {
     await initialLoad;
     expect(component.tariffs()[0].name).toBe('Tarif français');
   });
-  for (const origin of ['streets', 'map', undefined]) {
-    it(`returns to the selection origin ${origin ?? '(missing)'} with the current city and vehicle`, async () => {
+  for (const [origin, streetsOrigin] of [
+    ['streets', 'map'],
+    ['streets', undefined],
+    ['map', undefined],
+    [undefined, undefined],
+  ]) {
+    it(`returns from ${origin ?? '(missing)'} with streets origin ${streetsOrigin ?? '(missing)'} and the current city and vehicle`, async () => {
       const params = {
         city: 'durango',
         cityId: '23',
@@ -88,6 +134,7 @@ describe('ParkingTicketsComponent', () => {
         vehicleId: 'vehicle-1',
         plate: '1234ABC',
         ...(origin ? { selectionOrigin: origin } : {}),
+        ...(streetsOrigin ? { origin: streetsOrigin } : {}),
       };
       TestBed.configureTestingModule({
         imports: [ParkingTicketsComponent],
@@ -111,6 +158,7 @@ describe('ParkingTicketsComponent', () => {
       const link = fixture.nativeElement.querySelector('.back-btn') as HTMLAnchorElement;
       expect(link.pathname).toBe(origin === 'streets' ? '/app/parking/streets' : '/app/parking');
       const query = new URL(link.href).searchParams;
+      expect(query.get('origin')).toBe(streetsOrigin ?? null);
       expect(query.get('city')).toBe('durango');
       expect(query.get('cityId')).toBe('23');
       expect(query.get('cityName')).toBe('Durango');

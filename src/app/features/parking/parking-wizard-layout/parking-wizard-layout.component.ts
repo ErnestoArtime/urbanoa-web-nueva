@@ -1,11 +1,11 @@
+import { currentUrlSignal } from '../../../core/utils/current-url';
 import { RuntimeStyleDirective } from '../../../shared/directives/runtime-style.directive';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { filter, map, startWith } from 'rxjs/operators';
+import { Component, computed, inject, OnInit } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { ParkingFlowStore } from '../parking-flow.store';
 import { VehicleService } from '../../../core/services/vehicle.service';
+import { ParkingVehiclePickerService } from '../parking-vehicle-picker.service';
 import type { Vehicle } from '../../../shared/models/vehicle';
 
 interface WizardStep {
@@ -18,7 +18,7 @@ interface WizardStep {
   selector: 'app-parking-wizard-layout',
   imports: [RuntimeStyleDirective, RouterLink, RouterOutlet, TranslatePipe],
   template: `
-    <div class="parking-wizard">
+    <div class="parking-wizard" [class.map-screen]="isMapScreen()" [class.purchase-screen]="isPurchaseScreen()">
       <aside class="wizard-sidebar">
         <div class="wizard-heading">
           <span class="wizard-kicker">{{ 'parking.wizard.kicker' | translate }}</span>
@@ -71,7 +71,7 @@ interface WizardStep {
                 ><strong>{{ query()['street'] }}</strong>
               </p>
             }
-            @if (query()['plate']) {
+            @if (!isTariffList() && query()['plate']) {
               <div class="vehicle-picker">
                 <small>{{ 'parking.wizard.vehicle' | translate }}</small
                 ><button
@@ -123,7 +123,7 @@ interface WizardStep {
           <span>{{ 'parking.wizard.step' | translate: { current: '' + (currentStep() + 1), total: '' + steps.length } }}</span>
           <strong>{{ steps[currentStep()].labelKey | translate }}</strong>
           <div class="mobile-progress"><i [appRuntimeStyle]="{ width: ((currentStep() + 1) / steps.length) * 100 + '%' }"></i></div>
-          @if (query()['plate']) {
+          @if (!isTariffList() && currentStep() !== 2 && query()['plate']) {
             <div class="mobile-vehicle-picker">
               <small>{{ 'parking.wizard.vehicle' | translate }}</small>
               <button
@@ -176,22 +176,21 @@ export class ParkingWizardLayoutComponent implements OnInit {
   private readonly vehicleService = inject(VehicleService);
   readonly hasAvailableVehicles = computed(() => this.vehicleService.vehicles().length > 0);
   readonly availableVehicles = computed(() => this.vehicleService.vehicles());
-  readonly vehiclePickerOpen = signal(false);
+  private readonly picker = inject(ParkingVehiclePickerService);
+  readonly vehiclePickerOpen = computed(() => this.picker.open() && this.currentStep() !== 2);
   readonly steps: WizardStep[] = [
     { labelKey: 'parking.wizard.step1.label', hintKey: 'parking.wizard.step1.hint', path: '/app/parking' },
-    { labelKey: 'parking.wizard.step2.label', hintKey: 'parking.wizard.step2.hint', path: '/app/parking/tickets' },
+    { labelKey: 'parking.zones', hintKey: 'parking.wizard.step2.hint', path: '/app/parking/tickets' },
     { labelKey: 'parking.wizard.step3.label', hintKey: 'parking.wizard.step3.hint', path: '/app/parking/time-steps' },
     { labelKey: 'parking.wizard.step4.label', hintKey: 'parking.wizard.step4.hint', path: '/app/parking/confirm' },
     { labelKey: 'parking.wizard.step5.label', hintKey: 'parking.wizard.step5.hint', path: '/app/parking/success' },
   ];
-  private readonly url = toSignal(
-    this.router.events.pipe(
-      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-      map((event) => event.urlAfterRedirects),
-      startWith(this.router.url),
-    ),
-    { initialValue: this.router.url },
-  );
+  private readonly url = currentUrlSignal(this.router);
+  readonly isMapScreen = computed(() => this.url().split(/[?#]/, 1)[0] === '/app/parking');
+  readonly isPurchaseScreen = computed(() => {
+    const path = this.url().split(/[?#]/, 1)[0];
+    return this.steps.slice(1, 4).some((step) => step.path === path);
+  });
   readonly query = computed(() => {
     const urlParams = this.router.parseUrl(this.url()).queryParams as Record<string, string>;
     const s = this.store.vm();
@@ -213,30 +212,21 @@ export class ParkingWizardLayoutComponent implements OnInit {
   }
 
   toggleVehiclePicker(): void {
-    if (this.canChangeVehicle()) this.vehiclePickerOpen.update((open) => !open);
+    if (this.canChangeVehicle()) this.picker.toggle();
   }
 
   selectVehicle(vehicle: Vehicle): void {
-    this.vehiclePickerOpen.set(false);
-    if (!this.canChangeVehicle() || !this.store.selectVehicle(vehicle.id, vehicle.plate)) return;
-
-    const current = this.router.parseUrl(this.url()).queryParams as Record<string, string>;
-    const queryParams = { ...current, ...this.store.toQueryParams() };
-    const returnToTickets = this.currentStep() > 0;
-    void this.router.navigate(returnToTickets ? ['/app/parking/tickets'] : [], {
-      relativeTo: returnToTickets ? undefined : this.route,
-      queryParams,
-    });
+    if (!this.canChangeVehicle()) return;
+    this.picker.select(vehicle, this.currentStep() > 0, this.route);
   }
 
   canChangeVehicle(): boolean {
     return this.currentStep() < 4 && this.availableVehicles().length > 1;
   }
+  private readonly routeSegment = computed(() => this.url().split(/[?#]/)[0].replace(/\/+$/, '').split('/').at(-1));
+  readonly isTariffList = computed(() => this.routeSegment() === 'tickets');
   readonly currentStep = computed(() => {
-    const path = this.url().split('?')[0].replace(/\/+$/, '');
-    const segment = path.split('/').at(-1) ?? '';
-
-    switch (segment) {
+    switch (this.routeSegment()) {
       case 'success':
         return 4;
       case 'confirm':

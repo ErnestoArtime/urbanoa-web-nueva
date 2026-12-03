@@ -1,56 +1,65 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { OpsApiClient } from '../../core/api/ops-api-client.service';
-import { DashboardApiService } from '../../core/services/dashboard-api.service';
-import { NavigationToCarService } from '../../core/services/navigation-to-car.service';
-import { OperationsService } from '../../core/services/operations.service';
 import { ParkingSessionService } from '../../core/services/parking-session.service';
 import { TranslationService } from '../../core/services/translation.service';
-import { UnpaidFinesService } from '../../core/services/unpaid-fines.service';
-import { UserService } from '../../core/services/user.service';
-import { VehicleService } from '../../core/services/vehicle.service';
-import { WalletService } from '../../core/services/wallet.service';
-import { HomeComponent } from '../home/home.component';
-import { OperationsLayoutComponent } from '../operations/operations-layout/operations-layout.component';
+import { UnparkingDialogComponent } from './unparking-dialog/unparking-dialog.component';
 
-for (const component of [HomeComponent, OperationsLayoutComponent]) {
-  describe(`${component.name} unparking failure`, () => {
-    it('dismisses the confirmation and exposes the error without repeating the request', async () => {
-      const error = signal<string | null>(null);
-      const leave = jasmine.createSpy('leaveParking').and.callFake(async () => {
-        error.set('OPS rejected the confirmation');
-        return false;
-      });
-      TestBed.configureTestingModule({
-        providers: [
-          provideZonelessChangeDetection(),
-          provideRouter([]),
-          { provide: OpsApiClient, useValue: {} },
-          { provide: OperationsService, useValue: { operations: signal([]), activeLoading: signal(false), source: signal('remote') } },
-          { provide: ParkingSessionService, useValue: { activeParkings: signal([]), unparkError: error, leaveParking: leave } },
-          { provide: DashboardApiService, useValue: { source: signal('remote'), load: () => Promise.resolve() } },
-          { provide: NavigationToCarService, useValue: {} },
-          { provide: UserService, useValue: { user: signal({}) } },
-          { provide: VehicleService, useValue: { mainVehicle: signal(undefined) } },
-          { provide: WalletService, useValue: {} },
-          { provide: UnpaidFinesService, useValue: { fines: signal([]) } },
-          { provide: TranslationService, useValue: { translate: (key: string) => key } },
-        ],
-      });
-      const instance = TestBed.runInInjectionContext(() =>
-        component === HomeComponent ? new HomeComponent() : new OperationsLayoutComponent(),
-      );
-      instance.confirmUnpark.set(true);
-      instance.pendingUnparkAmount.set(5.3);
-      await instance.confirmUnparkAction();
-      expect(instance.confirmUnpark()).toBeFalse();
-      expect(instance.unparkError()).toBe('OPS rejected the confirmation');
-      expect(instance.unparked()).toBeFalse();
-      expect(instance.unparking()).toBeFalse();
-      expect(instance.pendingUnparkAmount()).toBeNull();
-      await instance.confirmUnparkAction();
-      expect(leave).toHaveBeenCalledTimes(1);
+describe('UnparkingDialogComponent', () => {
+  function setup(refundAmount: number) {
+    const quote = { success: true, source: 'remote' as const, refundAmount };
+    const error = signal<string | null>(null);
+    const leave = jasmine.createSpy('leaveParking').and.resolveTo(true);
+    const quoteUnparking = jasmine.createSpy('quoteUnparking').and.resolveTo(quote);
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: ParkingSessionService, useValue: { quoteUnparking, leaveParking: leave, unparkError: error } },
+        { provide: TranslationService, useValue: { translate: (key: string) => key } },
+      ],
     });
+    const fixture = TestBed.createComponent(UnparkingDialogComponent);
+    const view: HTMLElement = fixture.nativeElement;
+    const primary = () => view.querySelector<HTMLButtonElement>('.result-action:last-child')!;
+    return { fixture, view, primary, error, leave, quote };
+  }
+
+  it('keeps the quote with its parking, prevents a repeated confirmation and displays an OPS failure', async () => {
+    const { fixture, view, primary, error, leave, quote } = setup(5.3);
+    leave.and.callFake(async () => {
+      error.set('OPS rejected the confirmation');
+      return false;
+    });
+    await fixture.componentInstance.open('ticket-1');
+    await fixture.whenStable();
+    expect(view.textContent).toContain('dashboard.unparkConfirmDetail');
+    primary().click();
+    primary().click();
+    await fixture.whenStable();
+    expect(leave).toHaveBeenCalledOnceWith('ticket-1', quote);
+    expect(view.querySelectorAll('[role="dialog"]').length).toBe(1);
+    expect(view.textContent).toContain('OPS rejected the confirmation');
+    primary().click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.active()).toBeFalse();
+    expect(leave).toHaveBeenCalledTimes(1);
   });
-}
+
+  it('supports cancellation and closing a successful session with zero refund', async () => {
+    const { fixture, view, primary, leave } = setup(0);
+    await fixture.componentInstance.open('ticket-1');
+    await fixture.whenStable();
+    expect(view.textContent).toContain('dashboard.unparkNoRefund');
+    view.querySelector<HTMLButtonElement>('.result-action')!.click();
+    expect(fixture.componentInstance.active()).toBeFalse();
+    expect(leave).not.toHaveBeenCalled();
+
+    await fixture.componentInstance.open('ticket-2');
+    await fixture.whenStable();
+    primary().click();
+    await fixture.whenStable();
+    expect(view.textContent).toContain('dashboard.unparkSuccess');
+    primary().click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.active()).toBeFalse();
+  });
+});

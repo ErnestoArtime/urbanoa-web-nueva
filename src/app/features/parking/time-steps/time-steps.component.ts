@@ -1,12 +1,16 @@
+import { normalizeSectorColor } from '../../../shared/utils/sector-color';
+import { joinParts } from '../../../shared/utils/join-parts';
 import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { DetailPanelHeaderComponent } from '../../../layout/detail-panel-header/detail-panel-header.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
 import { formatEuro } from '../../../core/utils/euro-format';
 import { RuntimeStyleDirective } from '../../../shared/directives/runtime-style.directive';
-import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
 import { LoaderComponent } from '../../../shared/components/loader/loader.component';
 import { ParkingFlowStore } from '../parking-flow.store';
+import { ParkingVehiclePickerService } from '../parking-vehicle-picker.service';
 import { ParkingFlowQuery, readParkingFlowQuery } from '../parking-flow.model';
 import { NoParkingTimeAvailableError, ParkingTimeStepsService } from '../parking-time-steps.service';
 import type { ParkingTimeStep } from '../models/parking-time-step.model';
@@ -24,6 +28,7 @@ import { opsRelativeDayLabel, formatOpsTime, parseOpsDate } from '../../../core/
     RuntimeStyleDirective,
     RouterLink,
     LoaderComponent,
+    NgTemplateOutlet,
     TranslatePipe,
   ],
   template: `
@@ -36,25 +41,7 @@ import { opsRelativeDayLabel, formatOpsTime, parseOpsDate } from '../../../core/
         [backDesktop]="true"
       />
       <h1 class="page-title">{{ 'parking.timeSteps.title' | translate }}</h1>
-      <p class="page-subtitle">{{ 'parking.timeSteps.subtitle' | translate }}</p>
-
-      <div class="context-card card">
-        <span class="sector-mark" [appRuntimeStyle]="{ background: sectorColor() }"></span>
-        <div>
-          <strong>{{ context().zone }}</strong>
-          <p>{{ context().street }}{{ context().cityName ? ' · ' + context().cityName : '' }}</p>
-          <small>{{ context().plate }}{{ context().tariff ? ' · ' + context().tariff : '' }}</small>
-        </div>
-        <div class="selected-vehicle">
-          <app-icon name="car" [size]="22" [stroke]="false" />
-          <span
-            ><small>{{ 'parking.timeSteps.vehicle' | translate }}</small
-            ><strong>{{ context().plate }}</strong></span
-          >
-        </div>
-      </div>
-
-      @if (steps().length > 0) {
+      <ng-template #timeline>
         <div class="time-line card">
           <div>
             <small>{{ 'parking.timeSteps.start' | translate }}</small
@@ -70,42 +57,109 @@ import { opsRelativeDayLabel, formatOpsTime, parseOpsDate } from '../../../core/
             <span class="time-day-label">{{ endDayLabel() | translate }}</span>
           </div>
         </div>
+      </ng-template>
+      <div class="context-card card">
+        <strong class="sector-heading" [appRuntimeStyle]="{ '--sector-color': sectorColor() }">
+          {{ joinParts([context().zone, context().sector]) }}
+        </strong>
+        @if (steps().length > 0) {
+          <div class="mobile-timeline"><ng-container [ngTemplateOutlet]="timeline" /></div>
+        }
+        <div class="context-details">
+          <div class="context-row">
+            <app-icon name="parkLocation" />
+            <span
+              ><small>{{ 'parking.wizard.municipio' | translate }}</small
+              ><strong>{{ context().cityName }}</strong></span
+            >
+          </div>
+          <div class="context-vehicle">
+            <button
+              type="button"
+              class="context-row context-row-button"
+              [disabled]="!picker.canChange()"
+              [attr.aria-expanded]="picker.open()"
+              [attr.aria-label]="'parking.wizard.changeVehicle' | translate"
+              (click)="picker.toggle()"
+            >
+              <app-icon name="car" />
+              <span
+                ><small>{{ 'parking.wizard.vehicle' | translate }}</small
+                ><strong>{{ context().plate }}</strong></span
+              >
+              @if (picker.canChange()) {
+                <span class="context-chevron" aria-hidden="true"></span>
+              }
+            </button>
+            @if (picker.open()) {
+              <div class="context-vehicle-list" role="listbox">
+                @for (vehicle of picker.vehicles(); track vehicle.id) {
+                  <button
+                    type="button"
+                    role="option"
+                    class="context-vehicle-option"
+                    [class.selected]="vehicle.plate === context().plate"
+                    [attr.aria-selected]="vehicle.plate === context().plate"
+                    (click)="picker.select(vehicle, true)"
+                  >
+                    <strong>{{ vehicle.plate }}</strong>
+                    @if (vehicle.label) {
+                      <small>{{ vehicle.label }}</small>
+                    }
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+
+      @if (steps().length > 0) {
+        <div class="desktop-timeline"><ng-container [ngTemplateOutlet]="timeline" /></div>
 
         <section class="time-selector" [attr.aria-label]="'parking.timeSteps.title' | translate">
-          <button
-            type="button"
-            class="step-control"
-            [attr.aria-label]="'parking.timeSteps.decreaseDuration' | translate"
-            (click)="changeTime(-1)"
-            [disabled]="selectedIndex() === 0"
-          >
-            −
-          </button>
-          <div class="time-wheel" [appRuntimeStyle]="{ background: wheelBackground() }">
-            <div class="wheel-content">
-              <small>{{ 'parking.timeSteps.time' | translate }}</small>
-              <strong>{{ selectedStep().timeFormatted }}</strong>
-              <span>{{ amountFormatted() }}</span>
+          <div class="wheel-stage">
+            @for (label of wheelLabels(); track label.index) {
+              <span class="wheel-label" [appRuntimeStyle]="{ '--angle': label.angle + 'deg' }">{{ label.text }}</span>
+            }
+            <div
+              class="time-wheel"
+              [appRuntimeStyle]="{ '--progress': progressDegrees() + 'deg' }"
+              (pointerdown)="startWheelSelection($event)"
+              (pointermove)="moveWheelSelection($event)"
+            >
+              <span class="wheel-arc"></span>
+              <span class="wheel-cap wheel-cap-start"></span>
+              <span class="wheel-cap wheel-cap-end"></span>
+              <div class="wheel-content">
+                @for (dot of wheelDots; track dot) {
+                  <span class="wheel-dot" [appRuntimeStyle]="{ '--index': dot }"></span>
+                }
+                <div class="wheel-face">
+                  <button
+                    type="button"
+                    class="step-control step-increase"
+                    [attr.aria-label]="'parking.timeSteps.increaseDuration' | translate"
+                    (click)="changeTime(1)"
+                    [disabled]="selectedIndex() === steps().length - 1"
+                  >
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8H14M8 2V14" /></svg>
+                  </button>
+                  <strong aria-live="polite">{{ selectedStep().timeFormatted }}</strong>
+                  <button
+                    type="button"
+                    class="step-control step-decrease"
+                    [attr.aria-label]="'parking.timeSteps.decreaseDuration' | translate"
+                    (click)="changeTime(-1)"
+                    [disabled]="selectedIndex() === 0"
+                  >
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8H14" /></svg>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
-          <button
-            type="button"
-            class="step-control"
-            [attr.aria-label]="'parking.timeSteps.increaseDuration' | translate"
-            (click)="changeTime(1)"
-            [disabled]="selectedIndex() === steps().length - 1"
-          >
-            +
-          </button>
         </section>
-
-        <div class="step-options" [attr.aria-label]="'parking.timeSteps.title' | translate">
-          @for (step of milestoneSteps(); track step.time) {
-            <button type="button" [class.active]="step.time === selectedStep().time" (click)="selectStep(step)">
-              {{ step.timeFormatted }}
-            </button>
-          }
-        </div>
       }
       @if (!loading() && error()) {
         <app-ops-error-modal [error]="requestError()" fallbackKey="parking.timeSteps.loadError" />
@@ -118,11 +172,11 @@ import { opsRelativeDayLabel, formatOpsTime, parseOpsDate } from '../../../core/
       }
 
       @if (canContinue()) {
-        <div class="price-card card">
-          <span>{{ 'parking.timeSteps.estimatedPrice' | translate }}</span>
-          <strong>{{ amountFormatted() }}</strong>
-        </div>
         <div class="sticky-actions">
+          <div class="price-card card">
+            <span>{{ 'payment.total' | translate }}</span>
+            <strong>{{ amountFormatted() }}</strong>
+          </div>
           <a
             routerLink="/app/parking/confirm"
             [queryParams]="confirmationParams()"
@@ -136,8 +190,9 @@ import { opsRelativeDayLabel, formatOpsTime, parseOpsDate } from '../../../core/
   `,
   styleUrl: './time-steps.component.css',
 })
-export class ParkingTimeStepsComponent implements OnInit {
+export class ParkingTimeStepsComponent implements OnInit, OnDestroy {
   readonly requestError = signal<unknown>(null);
+  readonly picker = inject(ParkingVehiclePickerService);
   private readonly route = inject(ActivatedRoute);
   private readonly store = inject(ParkingFlowStore);
   private readonly timeStepsService = inject(ParkingTimeStepsService);
@@ -167,12 +222,12 @@ export class ParkingTimeStepsComponent implements OnInit {
   });
 
   readonly steps = signal<ParkingTimeStep[]>([]);
-  readonly milestoneSteps = computed(() => this.steps().filter((s) => s.time % 30 === 0));
+  readonly joinParts = joinParts;
   readonly selectedStep = signal<ParkingTimeStep>({
     tariffType: 0,
     time: 60,
     quantity: 1,
-    timeFormatted: '1 h',
+    timeFormatted: '1h',
     hourMinute: '1:00',
     dayDescriptor: 'hoy',
     datetimeRaw: '',
@@ -180,6 +235,23 @@ export class ParkingTimeStepsComponent implements OnInit {
     amount: 0,
   });
   readonly selectedIndex = computed(() => this.steps().findIndex((s) => s.time === this.selectedStep().time));
+  readonly wheelDots = Array.from({ length: 12 }, (_, index) => index);
+  readonly progressDegrees = computed(() => {
+    const total = this.steps().length;
+    return total ? ((this.selectedIndex() + 1) / total) * 360 : 0;
+  });
+  readonly wheelLabels = computed(() => {
+    const steps = this.steps();
+    const total = steps.length;
+    if (!total) return [];
+    const marks = 6;
+    const labels = new Map<number, { index: number; text: string; angle: number }>();
+    for (let mark = 1; mark <= marks; mark++) {
+      const index = Math.min(total - 1, Math.max(0, Math.floor((mark / marks) * total) - 1));
+      if (!labels.has(index)) labels.set(index, { index, text: steps[index].timeFormatted, angle: (mark / marks) * 360 });
+    }
+    return [...labels.values()];
+  });
   readonly loading = signal(true);
   readonly error = signal(false);
   readonly noExtensionAvailable = signal(false);
@@ -194,6 +266,10 @@ export class ParkingTimeStepsComponent implements OnInit {
 
   private currentlyLoadedPlate = '';
   private loadRevision = 0;
+
+  ngOnDestroy(): void {
+    this.picker.close();
+  }
 
   async ngOnInit(): Promise<void> {
     this.currentlyLoadedPlate = this.query().plate;
@@ -241,9 +317,7 @@ export class ParkingTimeStepsComponent implements OnInit {
       });
       if (revision !== this.loadRevision) return;
       this.steps.set(generatedSteps);
-      const oneHourIndex = generatedSteps.findIndex((step) => step.time === 60);
-      const defaultIndex = oneHourIndex >= 0 ? oneHourIndex : 0;
-      if (generatedSteps[defaultIndex]) this.selectedStep.set(generatedSteps[defaultIndex]);
+      if (generatedSteps[0]) this.selectedStep.set(generatedSteps[0]);
     } catch (error) {
       if (revision !== this.loadRevision) return;
       this.requestError.set(error);
@@ -255,13 +329,34 @@ export class ParkingTimeStepsComponent implements OnInit {
     }
   }
 
-  selectStep(step: ParkingTimeStep): void {
-    this.selectedStep.set(step);
+  startWheelSelection(event: PointerEvent): void {
+    const wheel = event.currentTarget as HTMLElement;
+    if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return;
+    wheel.setPointerCapture(event.pointerId);
+    this.selectWheelStep(event, wheel);
+  }
+
+  moveWheelSelection(event: PointerEvent): void {
+    const wheel = event.currentTarget as HTMLElement;
+    if (wheel.hasPointerCapture(event.pointerId)) this.selectWheelStep(event, wheel);
+  }
+
+  private selectWheelStep(event: PointerEvent, wheel: HTMLElement): void {
+    const bounds = wheel.getBoundingClientRect();
+    const x = event.clientX - bounds.left - bounds.width / 2;
+    const y = event.clientY - bounds.top - bounds.height / 2;
+    if (Math.hypot(x, y) < bounds.width * 0.35) return;
+    const turn = (Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1;
+    const steps = this.steps();
+    const index = Math.floor(turn * steps.length);
+    if (event.type === 'pointermove' && Math.abs(index - this.selectedIndex()) > steps.length / 2) return;
+    const step = steps[index];
+    if (step) this.selectedStep.set(step);
   }
 
   changeTime(direction: -1 | 1): void {
-    const nextIndex = Math.max(0, Math.min(this.steps().length - 1, this.selectedIndex() + direction));
-    this.selectedStep.set(this.steps()[nextIndex]);
+    const next = this.steps()[this.selectedIndex() + direction];
+    if (next) this.selectedStep.set(next);
   }
 
   startTime(): string {
@@ -285,11 +380,7 @@ export class ParkingTimeStepsComponent implements OnInit {
     return formatEuro(this.selectedStep().amount);
   }
   sectorColor(): string {
-    return this.query().sectorColor ? `#${this.query().sectorColor.replace('#', '')}` : 'var(--color-primary)';
-  }
-  wheelBackground(): string {
-    const progress = ((this.selectedIndex() + 1) / this.steps().length) * 360;
-    return `conic-gradient(var(--color-primary) 0deg ${progress}deg, var(--color-border) ${progress}deg 360deg)`;
+    return normalizeSectorColor(this.query().sectorColor) ?? 'var(--color-primary)';
   }
   confirmationParams(): Record<string, string> {
     const step = this.selectedStep();

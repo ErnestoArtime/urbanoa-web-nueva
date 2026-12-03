@@ -3,6 +3,7 @@ import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { WalletService } from '../../../core/services/wallet.service';
+import { joinParts } from '../../../shared/utils/join-parts';
 import { ParkingFlowStore } from '../parking-flow.store';
 
 @Component({
@@ -10,7 +11,12 @@ import { ParkingFlowStore } from '../parking-flow.store';
   imports: [DetailPanelHeaderComponent, RouterLink, TranslatePipe],
   template: `
     <div class="page">
-      <app-detail-panel-header [title]="'parking.ticketDetail.title' | translate" backRoute="/app/home" [backDesktop]="true" />
+      <app-detail-panel-header
+        [title]="'parking.ticketDetail.title' | translate"
+        backRoute="/app/parking/tickets"
+        [backParams]="queryParams()"
+        [backDesktop]="true"
+      />
       <h1 class="page-title">{{ 'parking.ticketDetail.title' | translate }}</h1>
       <div class="card mt-2">
         <p>
@@ -49,7 +55,7 @@ export class ParkingTicketDetailComponent {
     const value = this.flow.vm();
     return {
       plate: value.plate ?? '',
-      zone: value.sectorName || value.zoneName || value.street || '',
+      zone: joinParts([value.zoneName, value.sectorName]) || value.street || '',
       timeRemaining: value.duration || value.tariffName || '',
       startTime: '--:--',
       endTime: value.endTime || '--:--',

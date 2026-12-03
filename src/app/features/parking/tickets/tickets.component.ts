@@ -3,7 +3,7 @@ import { DetailPanelHeaderComponent } from '../../../layout/detail-panel-header/
 import { normalizeSectorColor } from '../../../shared/utils/sector-color';
 import { RuntimeStyleDirective } from '../../../shared/directives/runtime-style.directive';
 import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LoaderComponent } from '../../../shared/components/loader/loader.component';
 import { ParkingFlowStore } from '../parking-flow.store';
 import { ParkingFlowQuery, readParkingFlowQuery } from '../parking-flow.model';
@@ -28,85 +28,75 @@ import { joinParts } from '../../../shared/utils/join-parts';
     <app-loader [visible]="loading()" [message]="'parking.tickets.loading' | translate" />
     <div class="page flow-page">
       <app-detail-panel-header
-        [title]="'parking.tickets.title' | translate"
+        [title]="'parking.zones' | translate"
         [backRoute]="backRoute()"
         [backParams]="backParams()"
         [backDesktop]="true"
       />
-      <h1 class="page-title">{{ 'parking.tickets.title' | translate }}</h1>
-      <div class="selection-summary card">
-        <span class="zone-color" [appRuntimeStyle]="{ background: '#' + query().sectorColor }"></span>
-        <div>
-          <strong>{{ query().street }}</strong>
-          <p>{{ query().zone }} · {{ query().cityName }}</p>
-          <small>{{ 'parking.tickets.vehicle' | translate }} {{ query().plate }}</small>
-        </div>
-      </div>
+      <h1 class="page-title">{{ 'parking.zones' | translate }}</h1>
       <div class="tariff-list">
-        @for (tariff of tariffs(); track tariff.id) {
+        @for (tariff of tariffs(); track tariff) {
           <article
             class="ticket-option"
-            [class.ticket-option-information]="tariff.informationalOnly"
-            [attr.role]="tariff.informationalOnly ? 'status' : null"
+            [class.ticket-option-information]="tariff.id === '0'"
+            [attr.role]="tariff.id === '0' ? 'status' : null"
           >
             <div
               class="ticket-zone-header"
-              [attr.aria-hidden]="tariff.informationalOnly ? null : 'true'"
               [appRuntimeStyle]="{
-                background: normalizeSectorColor(tariff.sectorColor || query().sectorColor) || 'var(--color-parking-fallback)',
+                '--ticket-zone-color': normalizeSectorColor(tariff.sectorColor || query().sectorColor) || 'var(--color-parking-fallback)',
               }"
             >
-              @if (tariff.informationalOnly) {
-                <h2>{{ informationTitle(tariff) }}</h2>
+              @if (joinParts([tariff.zoneName, tariff.sectorName]); as title) {
+                <h2>{{ title }}</h2>
               }
             </div>
             <div class="ticket-content">
-              @if (!tariff.informationalOnly) {
-                <div class="ticket-option-head">
-                  <h2>{{ tariff.name }}</h2>
-                  <strong>{{ tariff.free ? ('parking.tickets.free' | translate) : tariff.price }}</strong>
-                </div>
+              @if (tariff.id !== '0') {
+                @if (tariff.name) {
+                  <p class="ticket-row ticket-name">
+                    <app-icon name="ticketSector" [size]="16" /><strong>{{ tariff.name }}</strong>
+                  </p>
+                }
+                @if (tariff.schedule) {
+                  <p class="ticket-row">
+                    <app-icon name="ticketSchedule" [size]="16" [ariaLabel]="'parking.tickets.schedule' | translate" /><span
+                      class="ticket-schedule"
+                      >{{ tariff.schedule }}</span
+                    >
+                  </p>
+                }
+                @if (tariff.maxTime) {
+                  <p class="ticket-row">
+                    <app-icon name="ticketMinTime" [size]="16" [ariaLabel]="'parking.tickets.maximumTime' | translate" /><span>{{
+                      tariff.maxTime
+                    }}</span>
+                  </p>
+                }
+                @if (tariff.minAmount || tariff.price; as price) {
+                  <p class="ticket-row">
+                    <app-icon name="ticketMinPrice" [size]="16" [ariaLabel]="'parking.tickets.amount' | translate" /><span>{{
+                      price
+                    }}</span>
+                  </p>
+                }
               }
-              @if (tariff.informationalOnly) {
-                <div class="ticket-behavior">
+              @if (tariff.desc && (tariff.id === '0' || tariff.ticketBehavior === 0 || tariff.ticketBehavior === 3)) {
+                <div class="ticket-row ticket-behavior">
                   @if (tariff.id === '0' || tariff.ticketBehavior === 3) {
-                    <app-icon name="warning" [size]="26" />
+                    <app-icon name="warning" [size]="18" />
                   }
-                  <p>{{ tariff.desc || tariff.name }}</p>
+                  <p>{{ tariff.desc }}</p>
                 </div>
               }
-              @if (!tariff.informationalOnly || tariff.schedule || tariff.maxTime || tariff.free || tariff.minAmount || tariff.price) {
-                <div class="ticket-meta">
-                  @if (!tariff.informationalOnly || tariff.schedule) {
-                    <span
-                      ><small>{{ 'parking.tickets.schedule' | translate }}</small
-                      ><strong class="ticket-schedule">{{ tariff.schedule || '—' }}</strong></span
-                    >
-                  }
-                  @if (!tariff.informationalOnly || tariff.maxTime) {
-                    <span
-                      ><small>{{ 'parking.tickets.maximumTime' | translate }}</small
-                      ><strong>{{ tariff.maxTime || '—' }}</strong></span
-                    >
-                  }
-                  @if (!tariff.informationalOnly || tariff.free || tariff.minAmount || tariff.price) {
-                    <span
-                      ><small>{{ 'parking.tickets.amount' | translate }}</small
-                      ><strong>{{
-                        tariff.free ? ('parking.tickets.free' | translate) : tariff.minAmount || tariff.price || '—'
-                      }}</strong></span
-                    >
-                  }
-                </div>
-              }
-              @if (!tariff.informationalOnly) {
+              @if (tariff.id !== '0' && tariff.ticketBehavior === 1) {
                 <a
                   routerLink="/app/parking/time-steps"
                   [queryParams]="withTariff(tariff)"
                   (click)="onSelectTariff(tariff)"
-                  class="ticket-action"
+                  class="btn btn-primary ticket-action"
                 >
-                  {{ 'parking.tickets.getTicket' | translate }} <b>›</b>
+                  {{ 'parking.tickets.getTicket' | translate }}
                 </a>
               }
             </div>
@@ -114,10 +104,7 @@ import { joinParts } from '../../../shared/utils/join-parts';
         }
         @if (!loading() && !tariffs().length) {
           @if (error()) {
-            <div class="data-notice data-notice--retry">
-              <app-ops-error-modal [error]="requestError()" fallbackKey="parking.tickets.loadError" />
-              <button type="button" class="btn btn-secondary btn-sm" (click)="loadTariffs()">{{ 'common.retry' | translate }}</button>
-            </div>
+            <app-ops-error-modal [error]="requestError()" fallbackKey="parking.tickets.loadError" (closed)="goBack()" />
           } @else {
             <div class="card" role="status">
               <p>{{ 'parking.tickets.empty' | translate }}</p>
@@ -132,6 +119,7 @@ import { joinParts } from '../../../shared/utils/join-parts';
 export class ParkingTicketsComponent implements OnInit {
   readonly normalizeSectorColor = normalizeSectorColor;
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly store = inject(ParkingFlowStore);
   private readonly parkingApi = inject(ParkingApiService);
   private readonly translation = inject(TranslationService);
@@ -148,6 +136,7 @@ export class ParkingTicketsComponent implements OnInit {
   readonly backParams = computed(() => {
     const query = this.query();
     return {
+      ...(query.selectionOrigin === 'streets' && query['origin'] === 'map' ? { origin: 'map' } : {}),
       city: query.city,
       cityId: query.cityId,
       cityName: query.cityName,
@@ -162,10 +151,7 @@ export class ParkingTicketsComponent implements OnInit {
   private initialized = false;
   private requestSequence = 0;
 
-  informationTitle(tariff: ParkingTicketOption): string {
-    const sector = tariff.sectorName || tariff.name;
-    return joinParts([tariff.zoneName, sector === tariff.zoneName ? undefined : sector]);
-  }
+  readonly joinParts = joinParts;
 
   async ngOnInit(): Promise<void> {
     this.initialized = true;
@@ -179,6 +165,10 @@ export class ParkingTicketsComponent implements OnInit {
       void this.loadTariffs();
     }
   });
+
+  goBack(): void {
+    void this.router.navigate([this.backRoute()], { queryParams: this.backParams() });
+  }
 
   async loadTariffs(): Promise<void> {
     const requestId = ++this.requestSequence;
@@ -214,9 +204,9 @@ export class ParkingTicketsComponent implements OnInit {
     return {
       ...this.query(),
       zoneId: tariff.zoneId && tariff.zoneId > 0 ? String(tariff.zoneId) : this.query().zoneId,
-      zone: tariff.zoneName || this.query().zone,
+      zone: tariff.zoneName || '',
       sectorId: tariff.sectorId && tariff.sectorId > 0 ? String(tariff.sectorId) : this.query().sectorId,
-      sector: tariff.sectorName || this.query().sector,
+      sector: tariff.sectorName || '',
       ticketId: tariff.id,
       tariffId: tariff.id,
       tariff: tariff.name,

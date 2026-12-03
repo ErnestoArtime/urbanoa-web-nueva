@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { OperationsService } from '../../../core/services/operations.service';
 import { WalletService } from '../../../core/services/wallet.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
@@ -32,6 +32,7 @@ describe('Parking success authoritative receipt', () => {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
+        provideRouter([]),
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { queryParamMap: convertToParamMap({ operationId: '42', plate: 'FAKE', amount: '99', mode: 'parking' }) } },
@@ -78,7 +79,10 @@ describe('Parking receipt operation classification', () => {
         plate: '1234ABC',
         amount: -5,
         date: '26/10/2026',
-        zone: 'Zona 3',
+        zone: 'Sector azul',
+        cityName: 'Durango',
+        zoneName: 'Zona 3',
+        sectorName: 'Sector azul',
       };
       const operations = {
         source: signal('remote'),
@@ -89,6 +93,7 @@ describe('Parking receipt operation classification', () => {
       TestBed.configureTestingModule({
         providers: [
           provideZonelessChangeDetection(),
+          provideRouter([]),
           {
             provide: ActivatedRoute,
             useValue: { snapshot: { queryParamMap: convertToParamMap({ operationId: '42', cityId: '1', mode }) } },
@@ -101,6 +106,8 @@ describe('Parking receipt operation classification', () => {
       const component = TestBed.runInInjectionContext(() => new ParkingSuccessComponent());
       await component.loadReceipt();
       expect(component.receipt()).toEqual(operation);
+      expect(component.ticketLocationLabel(operation)).toBe('Durango · Zona 3');
+      expect(component.ticketLocationLabel({ ...operation, zoneName: '' })).toBe('Durango · Sector azul');
       expect(component.isExtension()).toBe(type === OperationType.PARKING_EXTENSION);
       expect(operations.load).toHaveBeenCalledTimes(1);
       expect(operations.load).toHaveBeenCalledWith(undefined, undefined, undefined, { reuseRecent: true });
@@ -120,6 +127,7 @@ describe('Parking receipt reference boundaries', () => {
       TestBed.configureTestingModule({
         providers: [
           provideZonelessChangeDetection(),
+          provideRouter([]),
           {
             provide: ActivatedRoute,
             useValue: { snapshot: { queryParamMap: convertToParamMap({ operationId, cityId: '1', mode: 'parking' }) } },
@@ -135,5 +143,45 @@ describe('Parking receipt reference boundaries', () => {
       expect(component.loadingReceipt()).toBeFalse();
       if (!operationId) expect(operations.load).not.toHaveBeenCalled();
     }, 10_000);
+  }
+});
+
+describe('Parking confirmation return', () => {
+  beforeEach(() => {
+    jasmine.clock().install();
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        { provide: OperationsService, useValue: {} },
+        { provide: WalletService, useValue: {} },
+        { provide: VehicleService, useValue: {} },
+      ],
+    });
+    TestBed.overrideComponent(ParkingSuccessComponent, { set: { template: '' } });
+  });
+
+  afterEach(() => jasmine.clock().uninstall());
+
+  for (const leaveEarly of [false, true]) {
+    it(leaveEarly ? 'cancels the return when leaving the receipt' : 'starts 30 seconds after the receipt is visible', () => {
+      const fixture = TestBed.createComponent(ParkingSuccessComponent);
+      const component = fixture.componentInstance;
+      spyOn(component, 'ngOnInit').and.resolveTo();
+      const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+      component.loadingReceipt.set(true);
+      component.receipt.set({ id: '42', type: OperationType.PARKING, amount: 1, plate: 'TEST', date: '', zone: null });
+      fixture.detectChanges();
+      jasmine.clock().tick(31_000);
+      expect(navigate).not.toHaveBeenCalled();
+      component.loadingReceipt.set(false);
+      TestBed.tick();
+      jasmine.clock().tick(29_999);
+      expect(navigate).not.toHaveBeenCalled();
+      if (leaveEarly) fixture.destroy();
+      jasmine.clock().tick(1);
+      if (leaveEarly) expect(navigate).not.toHaveBeenCalled();
+      else expect(navigate).toHaveBeenCalledOnceWith(['/app/parking'], { replaceUrl: true });
+    });
   }
 });

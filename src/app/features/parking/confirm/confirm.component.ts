@@ -1,3 +1,5 @@
+import { joinParts } from '../../../shared/utils/join-parts';
+import { normalizeSectorColor } from '../../../shared/utils/sector-color';
 import { DetailPanelHeaderComponent } from '../../../layout/detail-panel-header/detail-panel-header.component';
 import { apiErrorMessage } from '../../../core/http/api-error-key';
 import { formatEuro, formatEuroNumber } from '../../../core/utils/euro-format';
@@ -21,6 +23,7 @@ import { isCardUsable } from '../../../core/utils/card-expiry';
 import { TranslationService } from '../../../core/services/translation.service';
 import { PaymentChallengeService } from '../../../core/services/payment-challenge.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { AppIconComponent } from '../../../shared/icons/app-icon.component';
 
 @Component({
   selector: 'app-parking-confirm',
@@ -33,6 +36,7 @@ import { AuthService } from '../../../core/services/auth.service';
     LoaderComponent,
     PaymentSummaryComponent,
     SwipeToPayComponent,
+    AppIconComponent,
     TranslatePipe,
   ],
   template: `
@@ -56,44 +60,60 @@ import { AuthService } from '../../../core/services/auth.service';
       }
 
       <div class="card summary">
-        <div class="zone-heading">
-          <span [appRuntimeStyle]="{ background: sectorColor() }"></span>
+        <strong class="zone-heading" [appRuntimeStyle]="{ '--sector-color': sectorColor() }">
+          {{ joinParts([query().zone, query().sector]) }}
+        </strong>
+        <div class="confirmation-timeline">
           <div>
-            <strong>{{ query().zone }}</strong>
-            <p>{{ query().street }} · {{ query().cityName }}</p>
+            <small>{{ 'parking.timeSteps.start' | translate }}</small>
+            <strong>{{ query().startTime }}</strong>
+            <small>{{ dayLabel(query().startDayLabel) }}</small>
+          </div>
+          <strong class="confirmation-duration">{{ query().duration }}</strong>
+          <div>
+            <small>{{ 'parking.timeSteps.end' | translate }}</small>
+            <strong>{{ query().endTime }}</strong>
+            <small>{{ dayLabel(query().endDayLabel) }}</small>
           </div>
         </div>
-        <p>
+        @if (query().cityName) {
+          <p class="confirmation-context">
+            <app-icon name="parkLocation" />
+            <span>{{ 'account.taxData.city' | translate }}</span
+            ><strong>{{ query().cityName }}</strong>
+          </p>
+        }
+        <p class="confirmation-context">
+          <app-icon name="car" />
           <span>{{ 'parking.confirm.vehicle' | translate }}</span
           ><strong>{{ query().plate }}</strong>
         </p>
-        <p>
-          <span>{{ 'parking.confirm.duration' | translate }}</span
-          ><strong
-            >{{ query().duration }}
-            @if (query().startDayLabel; as startDayLabel) {
-              · desde {{ dayLabel(startDayLabel) }} ({{ query().startTime }})
-            }
-            @if (query().endDayLabel; as endDayLabel) {
-              · hasta {{ dayLabel(endDayLabel) }} ({{ query().endTime }})
-            }
-          </strong>
-        </p>
-        <p>
-          <span>{{ 'parking.confirm.tariff' | translate }}</span
-          ><strong>{{ query().tariff }}</strong>
-        </p>
         <p class="total-row">
-          <span>{{ 'parking.confirm.amount' | translate }}</span
+          <span>{{ 'payment.total' | translate }}</span
           ><strong>{{ formatEuro(totalAmount()) }}</strong>
         </p>
+        @if (walletUsed() > 0) {
+          <button
+            type="button"
+            class="mobile-confirm-detail mobile-wallet-button"
+            [attr.aria-label]="'parking.confirm.changePayment' | translate"
+            [disabled]="loading()"
+            (click)="walletManagerOpen.set(true)"
+          >
+            <app-icon name="wallet" [stroke]="false" />
+            <span>{{ 'parking.confirm.useWallet' | translate }}</span>
+            <strong>{{ 'parking.confirm.balanceAvailable' | translate: { amount: formatEuro(walletService.balance()) } }}</strong>
+          </button>
+        }
+        <div class="mobile-confirm-detail mobile-duration">
+          <app-icon name="clock" [stroke]="false" />
+          <strong>{{ query().duration }}</strong>
+          <span>{{ 'parking.timeSteps.end' | translate }}: {{ query().endTime }}</span>
+        </div>
       </div>
 
-      <app-payment-summary [wallet]="wallet()" [totalAmount]="totalAmount()">
+      <app-payment-summary [wallet]="wallet()" [totalAmount]="totalAmount()" [class.mobile-card-details]="requiresCard()">
         <section class="payment-selector" [class.empty-payment]="requiresCard() && !usableCards().length">
-          <p class="wallet-priority">
-            {{ 'payment.walletPriority' | translate: { balance: formatEuroNumber(walletService.balance()) } }}
-          </p>
           @if (requiresCard() && usableCards().length > 1) {
             <p class="card-needed">{{ 'payment.chooseCard' | translate: { amount: formatEuroNumber(cardAmount()) } }}</p>
             @for (card of walletService.cards(); track card.id) {
@@ -112,13 +132,49 @@ import { AuthService } from '../../../core/services/auth.service';
             }
           }
         </section>
+        @if (walletUsed() > 0) {
+          <p class="remaining-balance">
+            <span>{{ 'parking.confirm.remainingBalance' | translate }}</span>
+            <strong>{{ formatEuro(walletService.balance() - walletUsed()) }}</strong>
+          </p>
+        }
       </app-payment-summary>
 
       <div class="sticky-actions" [attr.aria-busy]="loading()">
+        <div class="mobile-payment-totals">
+          <p class="payment-total">
+            <span>{{ 'payment.total' | translate }}</span>
+            <strong>{{ formatEuro(totalAmount()) }}</strong>
+          </p>
+          <p>
+            <span>{{ 'payment.methodLabel' | translate }}</span>
+            @if (totalAmount() <= 0) {
+              <strong>{{ 'payment.free' | translate }}</strong>
+            } @else if (!requiresCard()) {
+              <strong>{{ 'payment.wallet' | translate }}</strong>
+            } @else if (walletUsed() > 0) {
+              <strong>{{ 'payment.mixed' | translate }}</strong>
+            } @else if (selectedCard().last4) {
+              <strong>{{ selectedCard().brand }} •••• {{ selectedCard().last4 }}</strong>
+            } @else {
+              <strong>{{ 'dashboard.cardEmptyTitle' | translate }}</strong>
+            }
+          </p>
+          @if (walletUsed() > 0) {
+            <p>
+              <span>{{ 'payment.wallet' | translate }}</span>
+              <strong>−{{ formatEuro(walletUsed()) }}</strong>
+            </p>
+            <p class="payment-balance">
+              <span>{{ 'parking.confirm.remainingBalance' | translate }}</span>
+              <strong>{{ formatEuro(walletService.balance() - walletUsed()) }}</strong>
+            </p>
+          }
+        </div>
         <app-swipe-to-pay
           #swipePay
           [disabled]="loading() || walletService.loading() || walletManagerOpen() || !connectivity.online()"
-          [label]="loading() ? ('parking.confirm.loading' | translate) : backendConfirmed() ? ('common.retry' | translate) : undefined"
+          [label]="loading() ? ('parking.confirm.loading' | translate) : backendConfirmed() ? ('common.retry' | translate) : swipeLabel()"
           [completedLabel]="
             loading() ? ('parking.confirm.loading' | translate) : backendConfirmed() ? ('common.retry' | translate) : undefined
           "
@@ -126,7 +182,13 @@ import { AuthService } from '../../../core/services/auth.service';
         />
       </div>
 
-      <button type="button" class="btn btn-ghost change-payment" [disabled]="loading()" (click)="walletManagerOpen.set(true)">
+      <button
+        type="button"
+        class="btn btn-ghost change-payment"
+        [class.mobile-card-details]="requiresCard()"
+        [disabled]="loading()"
+        (click)="walletManagerOpen.set(true)"
+      >
         {{ 'parking.confirm.changePayment' | translate }}
       </button>
       @if (walletManagerOpen()) {
@@ -148,6 +210,7 @@ import { AuthService } from '../../../core/services/auth.service';
   styleUrl: './confirm.component.css',
 })
 export class ParkingConfirmComponent implements OnInit {
+  readonly joinParts = joinParts;
   readonly formatEuro = formatEuro;
   readonly formatEuroNumber = formatEuroNumber;
   private readonly route = inject(ActivatedRoute);
@@ -204,6 +267,10 @@ export class ParkingConfirmComponent implements OnInit {
     return raw ? parseFloat(raw) : 0;
   });
   readonly cardAmount = computed(() => Math.max(0, this.totalAmount() - this.walletService.balance()));
+  readonly walletUsed = computed(() => Math.max(0, this.totalAmount() - this.cardAmount()));
+  readonly swipeLabel = computed(() =>
+    this.translations.translate('parking.confirm.swipeToPay').replace('%s', () => formatEuro(this.totalAmount())),
+  );
   readonly requiresCard = computed(() => this.cardAmount() > 0);
 
   dayLabel(value?: string): string {
@@ -217,7 +284,7 @@ export class ParkingConfirmComponent implements OnInit {
   }
 
   sectorColor(): string {
-    return this.query().sectorColor ? `#${this.query().sectorColor.replace('#', '')}` : 'var(--color-primary)';
+    return normalizeSectorColor(this.query().sectorColor) ?? 'var(--color-primary)';
   }
 
   async onSwipeComplete(): Promise<void> {

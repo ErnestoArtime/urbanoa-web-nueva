@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, type ParamMap } from '@angular/router';
 import { ParkingFlowQuery } from './parking-flow.model';
 import type { ParkingTimeStep, ParkingPaymentSummary } from './models/parking-time-step.model';
 
@@ -7,6 +7,8 @@ export interface ExtensionParkingContext {
   plate: string;
   vehicleId: string;
   zone: string;
+  zoneName?: string;
+  sectorName?: string;
   contractId?: number;
   cityName?: string;
   tariffId?: number;
@@ -52,6 +54,38 @@ export interface ParkingFlowState {
   opBaseId: string;
   selectedStep: ParkingTimeStep | null;
   paymentSummary: ParkingPaymentSummary | null;
+}
+
+// Route guards restore the selection while preserving the loaded tariff and day labels.
+export function parkingSelectionFromParams(params: ParamMap): Partial<ParkingFlowState> {
+  return {
+    city: params.get('city') ?? '',
+    cityId: params.get('cityId') ?? '',
+    cityName: params.get('cityName') ?? '',
+    plate: params.get('plate') ?? '',
+    vehicleId: params.get('vehicleId') ?? '',
+    zoneId: params.get('zoneId') ?? '',
+    zoneName: params.get('zone') ?? '',
+    sectorColor: params.get('sectorColor') ?? '',
+    street: params.get('street') ?? '',
+    streetId: params.get('streetId') ?? '',
+    sectorId: params.get('sectorId') ?? '',
+    sectorName: params.get('sector') ?? '',
+    ticketId: params.get('ticketId') ?? '',
+    ticketName: params.get('ticketName') ?? '',
+    latitude: params.get('latitude') ?? '',
+    longitude: params.get('longitude') ?? '',
+    tariffId: params.get('tariffId') ?? '',
+    tariffName: params.get('tariff') ?? '',
+    tariffPrice: params.get('tariffPrice') ?? '',
+    duration: params.get('duration') ?? '',
+    minutes: params.get('minutes') ?? '',
+    amount: params.get('amount') ?? '',
+    startTime: params.get('startTime') ?? '',
+    endTime: params.get('endTime') ?? '',
+    mode: params.get('mode') === 'extension' ? 'extension' : 'parking',
+    opBaseId: params.get('opBaseId') ?? '',
+  };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -110,9 +144,9 @@ export class ParkingFlowStore {
       plate: parking.plate,
       vehicleId: parking.vehicleId,
       zoneId: String(parking.sectorId),
-      zoneName: parking.zone,
+      zoneName: parking.zoneName ?? (parking.sectorName ? '' : parking.zone),
       sectorId: String(parking.sectorId),
-      sectorName: parking.zone,
+      sectorName: parking.sectorName ?? (parking.zoneName ? '' : parking.zone),
       sectorColor: parking.sectorColor ?? '',
       street: parking.street ?? '',
       ticketId: String(parking.tariffId),
@@ -189,40 +223,13 @@ export class ParkingFlowStore {
   }
 
   fromQueryParams(route: ActivatedRoute): void {
-    const params = Object.fromEntries(
-      route.snapshot.queryParamMap.keys.map((key) => [key, route.snapshot.queryParamMap.get(key) ?? '']),
-    ) as Record<string, string>;
+    const params = route.snapshot.queryParamMap;
     this.update({
-      city: params['city'] ?? '',
-      cityId: params['cityId'] ?? '',
-      cityName: params['cityName'] ?? '',
-      plate: params['plate'] ?? '',
-      vehicleId: params['vehicleId'] ?? '',
-      zoneId: params['zoneId'] ?? '',
-      zoneName: params['zone'] ?? '',
-      sectorColor: params['sectorColor'] ?? '',
-      street: params['street'] ?? '',
-      streetId: params['streetId'] ?? '',
-      sectorId: params['sectorId'] ?? '',
-      sectorName: params['sector'] ?? '',
-      ticketId: params['ticketId'] ?? '',
-      ticketName: params['ticketName'] ?? '',
-      ticketBehavior: params['ticketBehavior'] ?? '',
-      latitude: params['latitude'] ?? '',
-      longitude: params['longitude'] ?? '',
-      tariffId: params['tariffId'] ?? '',
-      tariffType: params['tariffType'] ?? '',
-      tariffName: params['tariff'] ?? '',
-      tariffPrice: params['tariffPrice'] ?? '',
-      duration: params['duration'] ?? '',
-      minutes: params['minutes'] ?? '',
-      amount: params['amount'] ?? '',
-      startTime: params['startTime'] ?? '',
-      startDayLabel: params['startDayLabel'] ?? '',
-      endTime: params['endTime'] ?? '',
-      endDayLabel: params['endDayLabel'] ?? '',
-      mode: params['mode'] === 'extension' ? 'extension' : 'parking',
-      opBaseId: params['opBaseId'] ?? '',
+      ...parkingSelectionFromParams(params),
+      ticketBehavior: params.get('ticketBehavior') ?? '',
+      tariffType: params.get('tariffType') ?? '',
+      startDayLabel: params.get('startDayLabel') ?? '',
+      endDayLabel: params.get('endDayLabel') ?? '',
     });
   }
 

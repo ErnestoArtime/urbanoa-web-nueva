@@ -102,9 +102,7 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: var(--color-surface);
+  flex: none;
   color: var(--color-primary);
 }
 .ticket-progress-track {
@@ -159,7 +157,8 @@
   gap: var(--space-2);
   margin-top: var(--space-2);
 }
-.ticket-actions > :only-child {
+.ticket-actions > :only-child,
+.vehicle-directions {
   grid-column: 1 / -1;
 }
 .action-btn-icon {

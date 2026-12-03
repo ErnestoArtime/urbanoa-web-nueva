@@ -1,16 +1,15 @@
 import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
-import { joinParts } from '../../../shared/utils/join-parts';
+import { ticketLocationLabel } from '../../../shared/utils/ticket-location';
 import { formatEuro } from '../../../core/utils/euro-format';
 import { RuntimeStyleDirective } from '../../../shared/directives/runtime-style.directive';
-import { Component, computed, inject, OnInit, DestroyRef, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Component, computed, effect, inject, OnInit, DestroyRef, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Operation } from '../../../shared/models/operation';
 import { normalizeSectorColor } from '../../../shared/utils/sector-color';
 import { parseOpsDate, opsRelativeDayLabel } from '../../../core/utils/ops-date';
 import { TranslationService } from '../../../core/services/translation.service';
 import { ParkingFlowQuery, readParkingFlowQuery } from '../parking-flow.model';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
-import { OperationIconComponent } from '../../../shared/components/operation-icon/operation-icon.component';
 import { OperationType } from '../../../shared/models/operation-type';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { OperationsService } from '../../../core/services/operations.service';
@@ -20,21 +19,13 @@ import { LoaderComponent } from '../../../shared/components/loader/loader.compon
 
 @Component({
   selector: 'app-parking-success',
-  imports: [
-    OpsErrorModalComponent,
-    RuntimeStyleDirective,
-    RouterLink,
-    OperationIconComponent,
-    TranslatePipe,
-    AppIconComponent,
-    LoaderComponent,
-  ],
+  imports: [OpsErrorModalComponent, RuntimeStyleDirective, RouterLink, TranslatePipe, AppIconComponent, LoaderComponent],
   template: `
     <app-loader [visible]="loadingReceipt()" [message]="'common.loading' | translate" />
     <div class="page success-page">
       <div class="success-content text-center">
         @if (!loadingReceipt()) {
-          @if (receipt()) {
+          @if (receipt(); as operation) {
             <div class="success-mark"><span>✓</span><app-icon name="parkingSlip" [stroke]="false" /></div>
             <h1 class="page-title">{{ (isExtension() ? 'parking.extension.success.title' : 'parking.success.title') | translate }}</h1>
             <p class="page-subtitle">
@@ -42,15 +33,16 @@ import { LoaderComponent } from '../../../shared/components/loader/loader.compon
             </p>
             <div class="success-ticket-shell">
               <article class="success-ticket">
-                <div class="ticket-accent" [appRuntimeStyle]="{ background: sectorColor() }"></div>
+                <div class="ticket-accent" [appRuntimeStyle]="{ '--sector-color': sectorColor() }">
+                  {{ ticketLocationLabel(operation) }}
+                </div>
                 <div class="ticket-head">
-                  <app-operation-icon [type]="parkingType()" />
+                  <div class="parking-progress" aria-hidden="true" [appRuntimeStyle]="{ '--parking-progress': parkingProgress() + '%' }">
+                    <span><app-icon name="car" [stroke]="false" /></span>
+                  </div>
                   <div>
-                    <strong>{{ query().plate }}</strong
-                    ><span>{{ joinParts([query().zone, query().cityName]) }}</span>
-                    @if (query().tariff) {
-                      <small>{{ query().tariff }}</small>
-                    }
+                    <strong>{{ query().plate }}</strong>
+                    <span class="countdown">{{ countdown() }}</span>
                   </div>
                 </div>
                 <div class="ticket-times">
@@ -59,9 +51,7 @@ import { LoaderComponent } from '../../../shared/components/loader/loader.compon
                     ><strong>{{ startTime() }}</strong
                     ><span>{{ startDayLabel() }}</span>
                   </div>
-                  <i></i
-                  ><b
-                    >{{ query().duration }}<small class="countdown">{{ countdown() }}</small></b
+                  <i></i><b>{{ query().duration }}</b
                   ><i></i>
                   <div>
                     <small>{{ 'parking.success.end' | translate }}</small
@@ -86,10 +76,9 @@ import { LoaderComponent } from '../../../shared/components/loader/loader.compon
             <button class="btn btn-secondary" (click)="loadReceipt()">{{ 'common.retry' | translate }}</button>
           }
           <div class="actions">
-            <a routerLink="/app/home" class="btn btn-primary btn-block">{{ 'parking.success.goHome' | translate }}</a>
-            <a routerLink="/app/parking" [queryParams]="{ city: query().city }" class="btn btn-ghost btn-block">{{
-              'parking.success.viewMap' | translate
-            }}</a>
+            <a routerLink="/app/parking" [replaceUrl]="true" class="btn btn-primary btn-block">
+              {{ 'parking.success.goHome' | translate }}
+            </a>
           </div>
         }
       </div>
@@ -98,8 +87,9 @@ import { LoaderComponent } from '../../../shared/components/loader/loader.compon
   styleUrl: './success.component.css',
 })
 export class ParkingSuccessComponent implements OnInit {
-  readonly joinParts = joinParts;
+  readonly ticketLocationLabel = ticketLocationLabel;
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translations = inject(TranslationService);
   private readonly operations = inject(OperationsService);
@@ -116,9 +106,7 @@ export class ParkingSuccessComponent implements OnInit {
     return {
       ...this.initialQuery,
       plate: receipt?.plate ?? '',
-      zone: receipt?.sectorName || receipt?.zone || '',
       cityName: receipt?.cityName || receipt?.contractName || '',
-      tariff: receipt?.ticketName || this.initialQuery.tariff || '',
       startTime: receipt?.startTime || '',
       endTime: receipt?.endTime || '',
       duration: receipt?.durationLabel || '',
@@ -128,8 +116,15 @@ export class ParkingSuccessComponent implements OnInit {
   readonly isExtension = computed(() =>
     this.receipt() ? this.receipt()!.type === OperationType.PARKING_EXTENSION : this.initialQuery.mode === 'extension',
   );
-  readonly parkingType = computed(() => (this.isExtension() ? OperationType.PARKING_EXTENSION : OperationType.PARKING));
   readonly isFreeTicket = computed(() => !!this.receipt() && Math.abs(this.receipt()!.amount) < 0.005);
+
+  private readonly returnToStart = effect((onCleanup) => {
+    if (!this.receipt() || this.loadingReceipt()) return;
+    const timeout = setTimeout(() => {
+      void this.router.navigate(['/app/parking'], { replaceUrl: true });
+    }, 30_000);
+    onCleanup(() => clearTimeout(timeout));
+  });
 
   async ngOnInit(): Promise<void> {
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
@@ -150,9 +145,11 @@ export class ParkingSuccessComponent implements OnInit {
       const retryDelaysMs = [0, 500, 1_500, 3_000];
       for (const [index, delayMs] of retryDelaysMs.entries()) {
         if (delayMs) await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+        if (this.destroyRef.destroyed) return;
         await this.operations.load(undefined, undefined, undefined, {
           reuseRecent: index < retryDelaysMs.length - 1,
         });
+        if (this.destroyRef.destroyed) return;
         const matches = this.operations
           .operations()
           .filter(
@@ -192,14 +189,22 @@ export class ParkingSuccessComponent implements OnInit {
     return this.dayLabel(this.parkingDate('end'));
   }
 
-  readonly countdown = computed(() => {
+  private readonly parkingTime = computed(() => {
     const start = this.parkingDate('start');
     const end = this.parkingDate('end');
-    if (!start || !end) return '';
-    const minutes = Number(this.initialQuery.minutes);
-    const endMs = minutes > 0 ? start.getTime() + minutes * 60_000 : end.getTime();
-    const countdownFrom = Math.max(this.now(), start.getTime());
-    const remaining = Math.max(0, Math.ceil((endMs - countdownFrom) / 1000));
+    return start && end ? { start: start.getTime(), end: end.getTime() } : null;
+  });
+
+  readonly parkingProgress = computed(() => {
+    const interval = this.parkingTime();
+    if (!interval || interval.end <= interval.start) return 0;
+    return Math.max(0, Math.min(1, (interval.end - this.now()) / (interval.end - interval.start))) * 100;
+  });
+
+  readonly countdown = computed(() => {
+    const interval = this.parkingTime();
+    if (!interval) return '';
+    const remaining = Math.max(0, Math.ceil((interval.end - Math.max(this.now(), interval.start)) / 1000));
     return [Math.floor(remaining / 3600), Math.floor((remaining % 3600) / 60), remaining % 60]
       .map((value) => String(value).padStart(2, '0'))
       .join(':');

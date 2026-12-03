@@ -15,7 +15,7 @@ export const PARKING_ROUTES: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        title: 'parking.title',
+        title: 'nav.home',
         loadComponent: () => import('./map/map.component').then((m) => m.ParkingMapComponent),
       },
       {
@@ -35,7 +35,7 @@ export const PARKING_ROUTES: Routes = [
       },
       {
         path: 'tickets',
-        title: 'parking.tickets.title',
+        title: 'parking.zones',
         canActivate: [canAccessParkingTicketStep],
         loadComponent: () => import('./tickets/tickets.component').then((m) => m.ParkingTicketsComponent),
       },

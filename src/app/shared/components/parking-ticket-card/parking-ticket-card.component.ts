@@ -1,10 +1,12 @@
+import { NavigationToCarService } from '../../../core/services/navigation-to-car.service';
 import { AppIconComponent } from '../../icons/app-icon.component';
 import { formatEuro } from '../../../core/utils/euro-format';
 import { RuntimeStyleDirective } from '../../directives/runtime-style.directive';
-import { Component, OnDestroy, computed, input, output, signal } from '@angular/core';
+import { Component, OnDestroy, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { ActiveParking } from '../../../core/services/operations.service';
 import { TranslatePipe } from '../../pipes/translate.pipe';
+import { ticketLocationLabel } from '../../utils/ticket-location';
 import { normalizeSectorColor } from '../../utils/sector-color';
 import { formatCountdown, liveCountdownSeconds, parseCountdownToSeconds } from '../../../core/utils/parking-countdown';
 import { TicketCutAlignDirective } from '../../directives/ticket-cut-align.directive';
@@ -70,6 +72,12 @@ export type ParkingTicketCardVariant = 'dashboard' | 'operations-current' | 'det
         @if (variant() !== 'detail') {
           <div class="ticket-divider" data-ticket-cut><div class="ticket-divider-line"></div></div>
           <div class="ticket-actions">
+            @if (variant() === 'operations-current' && navigation.hasValidCoordinates(active)) {
+              <button type="button" class="btn btn-secondary btn-sm vehicle-directions" (click)="goToCar.emit(active)">
+                <app-icon name="goToCar" class="action-btn-icon" [size]="19" [stroke]="false" />
+                {{ 'dashboard.howToGetThere' | translate }}
+              </button>
+            }
             @if (active.refundable === 1 || active.refundable === 2) {
               <button type="button" class="btn btn-danger btn-sm" [disabled]="active.refundable !== 2" (click)="leaveParking.emit(active)">
                 {{ 'dashboard.unpark' | translate }}
@@ -99,6 +107,7 @@ export type ParkingTicketCardVariant = 'dashboard' | 'operations-current' | 'det
   styleUrls: ['../../styles/parking-ticket.css', './parking-ticket-card.component.css'],
 })
 export class ParkingTicketCardComponent implements OnDestroy {
+  readonly navigation = inject(NavigationToCarService);
   readonly variant = input<ParkingTicketCardVariant>('dashboard');
   readonly parking = input<ActiveParking | null>(null);
   readonly goToCar = output<ActiveParking>();
@@ -151,9 +160,7 @@ export class ParkingTicketCardComponent implements OnDestroy {
     return /^\d+$/.test(id) && id.length < 7 ? `#${id.padStart(7, '0')}` : `#${id}`;
   }
 
-  ticketHeaderLabel(active: ActiveParking): string {
-    return active.cityName ? `${active.cityName} · ${active.zone}` : active.zone;
-  }
+  readonly ticketHeaderLabel = ticketLocationLabel;
 
   formattedAmount(amount: number): string {
     return formatEuro(Math.abs(amount));

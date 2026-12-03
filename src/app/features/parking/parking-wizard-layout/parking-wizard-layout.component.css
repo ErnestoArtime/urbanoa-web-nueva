@@ -209,6 +209,20 @@
   flex-direction: column;
   overflow: hidden;
 }
+@media (max-width: 600px) {
+  .parking-wizard.map-screen > .wizard-sidebar {
+    display: none;
+  }
+  .parking-wizard.map-screen > .wizard-detail {
+    flex: 1;
+  }
+}
+@media (max-width: 959px) {
+  .purchase-screen > .wizard-sidebar,
+  .purchase-screen .wizard-mobile-head {
+    display: none;
+  }
+}
 @media (min-width: 960px) {
   .parking-wizard {
     display: grid;

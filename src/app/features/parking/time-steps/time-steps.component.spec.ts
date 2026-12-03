@@ -56,6 +56,8 @@ describe('ParkingTimeStepsComponent extension', () => {
     );
     expect(component.error()).toBeFalse();
     expect(component.steps().length).toBe(2);
+    expect(component.amountFormatted()).toBe(formatEuro(0.75));
+    component.changeTime(1);
     expect(component.amountFormatted()).toBe(formatEuro(1.5));
     component.changeTime(-1);
     expect(component.amountFormatted()).toBe(formatEuro(0.75));
@@ -151,6 +153,17 @@ describe('ParkingTimeStepsComponent extension', () => {
     component.changeTime(1);
     expect(component.endTime()).toBe('09:03');
     expect(component.endDayLabel()).toBe('ops.tomorrow');
+  });
+
+  it('places the wheel labels at the same steps as the app', async () => {
+    api.post.and.resolveTo({
+      dateInitial: '120000090926',
+      steps: Array.from({ length: 16 }, (_, index) => ({ time: 15 + index * 5, quantity: 0, datetime: '123000090926' })),
+    });
+    const component = TestBed.runInInjectionContext(() => new ParkingTimeStepsComponent());
+    await component.ngOnInit();
+    expect(component.wheelLabels().map((label) => label.text)).toEqual(['20min', '35min', '50min', '1h', '1h 15min', '1h 30min']);
+    expect(component.wheelLabels().map((label) => label.angle)).toEqual([60, 120, 180, 240, 300, 360]);
   });
 
   it('uses today rather than a future ticket start as the day reference', async () => {

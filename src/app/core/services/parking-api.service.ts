@@ -308,7 +308,7 @@ export class ParkingApiService {
           return {
             id: String(ticket.ticketId),
             name: ticketName,
-            desc: behaviorText || schedule,
+            desc: behaviorText || '',
             price: minAmountText?.trim() ? minAmountText : typeof ticket.minAmount === 'number' ? formatEuro(minAmountCents / 100) : '',
             schedule,
             maxTime: ticket.maxTime ?? undefined,

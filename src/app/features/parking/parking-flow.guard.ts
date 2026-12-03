@@ -1,40 +1,8 @@
 import { inject } from '@angular/core';
-import { ActivatedRouteSnapshot, CanActivateFn, Router } from '@angular/router';
-import { ParkingFlowStore } from './parking-flow.store';
+import { CanActivateFn, Router } from '@angular/router';
+import { parkingSelectionFromParams, ParkingFlowStore } from './parking-flow.store';
 
 type ParkingFlowStep = 'location' | 'ticket' | 'time' | 'confirm' | 'success';
-
-function loadRouteQuery(route: ActivatedRouteSnapshot, store: ParkingFlowStore): void {
-  if (!route.queryParamMap.keys.length) return;
-  const params = Object.fromEntries(route.queryParamMap.keys.map((key) => [key, route.queryParamMap.get(key) ?? '']));
-  store.update({
-    city: params['city'] ?? '',
-    cityId: params['cityId'] ?? '',
-    cityName: params['cityName'] ?? '',
-    plate: params['plate'] ?? '',
-    vehicleId: params['vehicleId'] ?? '',
-    zoneId: params['zoneId'] ?? '',
-    zoneName: params['zone'] ?? '',
-    sectorColor: params['sectorColor'] ?? '',
-    street: params['street'] ?? '',
-    sectorId: params['sectorId'] ?? '',
-    sectorName: params['sector'] ?? '',
-    ticketId: params['ticketId'] ?? '',
-    ticketName: params['ticketName'] ?? '',
-    latitude: params['latitude'] ?? '',
-    longitude: params['longitude'] ?? '',
-    tariffId: params['tariffId'] ?? '',
-    tariffName: params['tariff'] ?? '',
-    tariffPrice: params['tariffPrice'] ?? '',
-    duration: params['duration'] ?? '',
-    minutes: params['minutes'] ?? '',
-    amount: params['amount'] ?? '',
-    startTime: params['startTime'] ?? '',
-    endTime: params['endTime'] ?? '',
-    mode: params['mode'] === 'extension' ? 'extension' : 'parking',
-    opBaseId: params['opBaseId'] ?? '',
-  });
-}
 
 function isAllowed(step: ParkingFlowStep, store: ParkingFlowStore): boolean {
   switch (step) {
@@ -55,7 +23,7 @@ function makeGuard(step: ParkingFlowStep): CanActivateFn {
   return (route) => {
     const store = inject(ParkingFlowStore);
     const router = inject(Router);
-    loadRouteQuery(route, store);
+    if (route.queryParamMap.keys.length) store.update(parkingSelectionFromParams(route.queryParamMap));
 
     if (isAllowed(step, store)) return true;
     return router.createUrlTree(['/app/parking'], { queryParams: { flowError: 'missingData' } });

@@ -5,7 +5,7 @@ import { OpsSessionService } from '../../core/api/ops-session.service';
 import { OpsApiError } from '../../core/api/ops-api.types';
 import type { ParkingTimeStep, ParkingTimeStepInput } from './models/parking-time-step.model';
 import { formatOpsDate } from '../../core/utils/ops-date';
-import { formatParkingDuration } from '../../core/utils/parking-duration';
+import { formatCompactDuration } from '../../core/utils/parking-duration';
 
 export class NoParkingTimeAvailableError extends Error {
   constructor() {
@@ -75,7 +75,7 @@ export class ParkingTimeStepsService {
           tariffType: response.tariffType ?? 0,
           time: step.time,
           quantity: step.quantity,
-          timeFormatted: formatParkingDuration(step.time),
+          timeFormatted: formatCompactDuration(step.time),
           hourMinute: `${Math.floor(step.time / 60)}:${String(step.time % 60).padStart(2, '0')}`,
           dayDescriptor: 'hoy',
           datetimeRaw: step.datetime,
