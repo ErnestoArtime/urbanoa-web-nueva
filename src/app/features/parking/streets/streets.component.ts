@@ -2,11 +2,12 @@ import { OpsErrorModalComponent } from '../../../shared/components/result-modal/
 import { DetailPanelHeaderComponent } from '../../../layout/detail-panel-header/detail-panel-header.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { ParkingStreet, StreetsService } from '../../../core/services/streets.service';
 import { ParkingFlowStore } from '../parking-flow.store';
 import { CitiesService } from '../../../core/services/cities.service';
+import { TranslationService } from '../../../core/services/translation.service';
 import { LoaderComponent } from '../../../shared/components/loader/loader.component';
 
 @Component({
@@ -17,7 +18,7 @@ import { LoaderComponent } from '../../../shared/components/loader/loader.compon
       <app-loader [visible]="loading()" [message]="'parking.streets.loading' | translate" imageSrc="/assets/brand/login-logo.jpg" />
       <app-detail-panel-header
         [title]="'parking.selectStreet' | translate"
-        backRoute="/app/parking/cities"
+        [backRoute]="backRoute"
         [backParams]="{ city: cityId, cityName, vehicleId, plate }"
         [backDesktop]="true"
       />
@@ -27,16 +28,13 @@ import { LoaderComponent } from '../../../shared/components/loader/loader.compon
         <strong>{{ selectedCityName }}</strong>
       </div>
       @if (dataSource() === 'error') {
-        <div class="data-notice data-notice--retry">
-          <app-ops-error-modal [error]="requestError()" fallbackKey="parking.streets.loadError" />
-          <button type="button" class="btn btn-secondary btn-sm" (click)="loadStreets()">{{ 'common.retry' | translate }}</button>
-        </div>
+        <app-ops-error-modal [error]="requestError()" fallbackKey="parking.streets.loadError" (closed)="goBack()" />
       }
       <div class="form-group">
         <input
           class="form-input"
           type="search"
-          [placeholder]="'parking.selectStreet' | translate"
+          [placeholder]="'parking.streets.searchPlaceholder' | translate"
           [value]="search()"
           (input)="updateSearch($event)"
         />
@@ -64,9 +62,12 @@ import { LoaderComponent } from '../../../shared/components/loader/loader.compon
 export class ParkingStreetsComponent implements OnInit {
   readonly requestError = signal<unknown>(null);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly streetsService = inject(StreetsService);
   private readonly citiesService = inject(CitiesService);
   private readonly flowStore = inject(ParkingFlowStore);
+  private readonly translationService = inject(TranslationService);
+  readonly backRoute = this.route.snapshot.queryParamMap.get('origin') === 'map' ? '/app/parking' : '/app/parking/cities';
   readonly streets = signal<ParkingStreet[]>([]);
   readonly search = signal('');
   readonly loading = signal(true);
@@ -92,13 +93,14 @@ export class ParkingStreetsComponent implements OnInit {
   get vehicleId(): string {
     return this.flowStore.vm().vehicleId ?? this.route.snapshot.queryParamMap.get('vehicleId') ?? '';
   }
+  private readonly sortedStreets = computed(() => {
+    const language = this.translationService.currentLang$();
+    const collator = new Intl.Collator(language === 'uk' ? 'en' : language, { sensitivity: 'base', numeric: true });
+    return [...this.streets()].sort((a, b) => collator.compare(a.name, b.name));
+  });
   readonly filteredStreets = computed(() => {
     const term = this.search().trim().toLocaleLowerCase('es');
-    return term
-      ? this.streets().filter(
-          (street) => street.name.toLocaleLowerCase('es').includes(term) || street.zoneDescription.toLocaleLowerCase('es').includes(term),
-        )
-      : this.streets();
+    return term ? this.sortedStreets().filter((street) => street.name.toLocaleLowerCase('es').includes(term)) : this.sortedStreets();
   });
 
   async ngOnInit(): Promise<void> {
@@ -130,6 +132,12 @@ export class ParkingStreetsComponent implements OnInit {
     }
   }
 
+  goBack(): void {
+    void this.router.navigate([this.backRoute], {
+      queryParams: { city: this.cityId, cityName: this.cityName, vehicleId: this.vehicleId, plate: this.plate },
+    });
+  }
+
   updateSearch(event: Event): void {
     this.search.set((event.target as HTMLInputElement).value);
   }
@@ -137,6 +145,7 @@ export class ParkingStreetsComponent implements OnInit {
   streetParams(street: ParkingStreet): Record<string, string> {
     return {
       selectionOrigin: 'streets',
+      ...(this.backRoute === '/app/parking' ? { origin: 'map' } : {}),
       city: this.cityId,
       cityName: this.selectedCityName,
       cityId: String(this.citiesService.contractIdFor(this.cityId)),

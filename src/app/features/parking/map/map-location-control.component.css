@@ -56,8 +56,14 @@
 }
 @media (max-width: 600px) {
   :host {
-    top: 1rem;
-    right: 0.65rem;
+    top: auto;
+    right: 0.85rem;
+    bottom: 1.35rem;
+  }
+  .location-button:not(.active) {
+    border-color: transparent;
+    background: var(--color-active);
+    color: var(--color-text);
   }
   .location-message {
     max-width: 190px;

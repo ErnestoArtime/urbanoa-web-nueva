@@ -75,7 +75,6 @@ const EMPTY_CITY: ParkingMunicipio = {
                 <div class="municipio-body">
                   <p class="municipio-name">{{ m.nombre }}</p>
                   <p class="municipio-provincia">{{ m.provincia }}</p>
-                  <p class="municipio-zonas">{{ m.zonas }} {{ 'parking.zones' | translate }}</p>
                 </div>
               </button>
             } @empty {
@@ -86,20 +85,6 @@ const EMPTY_CITY: ParkingMunicipio = {
         <aside class="municipio-detail">
           <span class="detail-kicker">{{ 'parking.cities.selected' | translate }}</span>
           <h2>{{ selected().nombre }}</h2>
-          <p>{{ 'parking.cities.zonesLabel' | translate: { count: '' + selected().zonas } }}</p>
-          <h3>{{ 'parking.cities.streetsTitle' | translate }}</h3>
-          <ul>
-            @for (zone of selected().zones; track zone.id) {
-              <li>
-                <span>{{ zone.name }}</span
-                ><strong>{{ 'parking.zones' | translate }}</strong>
-              </li>
-            } @empty {
-              <li>
-                <span>{{ 'parking.cities.noZones' | translate }}</span>
-              </li>
-            }
-          </ul>
           <div class="sticky-actions">
             <a
               routerLink="/app/parking"

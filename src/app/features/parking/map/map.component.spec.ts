@@ -10,6 +10,7 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { UserService } from '../../../core/services/user.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
 import { ParkingFlowStore } from '../parking-flow.store';
+import { MapGeolocationService } from './map-geolocation.service';
 import { ParkingMapComponent } from './map.component';
 import { Vehicle } from '../../../shared/models/vehicle';
 
@@ -41,6 +42,7 @@ describe('ParkingMapComponent', () => {
       providers: [
         provideZonelessChangeDetection(),
         ParkingFlowStore,
+        MapGeolocationService,
         { provide: ParkingApiService, useValue: parkingApi },
         { provide: VehicleService, useValue: { vehicles: signal([]), source: signal<'idle' | 'remote'>('idle') } },
         {
@@ -48,7 +50,7 @@ describe('ParkingMapComponent', () => {
           useValue: { settings: signal({ preferredCityId: '' }), setPreferredCity: jasmine.createSpy() },
         },
         { provide: UserService, useValue: { user: signal({ preferredContractId: undefined }) } },
-        { provide: TranslationService, useValue: { translateLabel: (value?: string) => value ?? '' } },
+        { provide: TranslationService, useValue: { currentLang$: () => 'eu', translateLabel: (value?: string) => value ?? '' } },
         { provide: CitiesService, useValue: {} },
         { provide: GoogleMapsLoaderService, useValue: {} },
         { provide: ParkingSessionService, useValue: { isVehicleParked: () => false } },
@@ -62,9 +64,13 @@ describe('ParkingMapComponent', () => {
     component.mapCenter = () => ({ lat: 43.28, lng: -2.16 });
     component.setZoneStyle = () => undefined;
 
-    component.selectZone({ zoneId: 10002, name: 'AZUL 01', color: '2196f3', points: [] }, component.mapCenter());
+    component.selectZone(
+      { zoneId: 10002, name: 'Zona Azul - AZUL 01', localizedNames: ['Zona Azul', ''], color: '2196f3', points: [] },
+      component.mapCenter(),
+    );
 
-    expect(component.markerZone()?.name).toBe('AZUL 01');
+    expect(component.markerZone()?.name).toBe('Zona Azul - AZUL 01');
+    expect(component.markerName()).toBe('Zona Azul - AZUL 01');
     expect(component.canStartParking()).toBeTrue();
     expect(parkingApi.sectors).not.toHaveBeenCalled();
 
@@ -83,6 +89,7 @@ describe('ParkingMapComponent', () => {
     expect(navigate).toHaveBeenCalledOnceWith(['/app/parking/tickets'], {
       queryParams: jasmine.objectContaining({
         zoneId: 2,
+        zone: 'Z2',
         sectorId: 22004,
         sector: 'Z2 RESIDENTES',
         latitude: '43.2800000',
@@ -98,6 +105,7 @@ describe('ParkingMapComponent', () => {
       providers: [
         provideZonelessChangeDetection(),
         ParkingFlowStore,
+        MapGeolocationService,
         { provide: ParkingApiService, useValue: {} },
         { provide: VehicleService, useValue: { vehicles: signal([]), source: vehicleSource } },
         {
@@ -138,6 +146,7 @@ describe('ParkingMapComponent', () => {
       providers: [
         provideZonelessChangeDetection(),
         ParkingFlowStore,
+        MapGeolocationService,
         { provide: ParkingApiService, useValue: parkingApi },
         { provide: VehicleService, useValue: { vehicles: signal([]), source: signal<'idle' | 'remote'>('remote') } },
         {
@@ -217,5 +226,14 @@ describe('ParkingMapComponent', () => {
       [component.zones[0], true],
       [component.zones[0], false],
     ]);
+
+    center = { lat: 43.28, lng: -2.16 };
+    component.handleMapMoveEnd();
+    const pendingRequest = component.startParking();
+    center = { lat: 43.280004, lng: -2.16 };
+    component.handleMapMoveEnd();
+    await pendingRequest;
+
+    expect(navigate).toHaveBeenCalledTimes(1);
   });
 });

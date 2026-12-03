@@ -52,7 +52,8 @@
   border-radius: var(--radius-lg);
   background: var(--color-map-base);
 }
-.map-frame > .leaflet-map {
+.map-canvas,
+.map-canvas > .leaflet-map {
   position: absolute;
   inset: 0;
   background: var(--color-map-base);
@@ -162,29 +163,27 @@
 }
 @media (max-width: 600px) {
   .parking-map-page {
-    padding: 0.65rem;
-    padding-bottom: 14rem;
+    display: flex;
+    height: calc(100dvh - var(--bottom-nav-height) - env(safe-area-inset-bottom, 0px));
+    flex-direction: column;
+    padding: 0;
   }
   .map-heading {
-    align-items: start;
-    flex-direction: column;
-    gap: 0.5rem;
-    margin-bottom: 0.65rem;
-  }
-  .map-heading h1 {
-    font-size: var(--text-lg);
-  }
-  .map-heading p {
-    margin: 0;
-  }
-  .map-heading .btn {
-    width: 100%;
-    padding: 0.5rem 0.75rem;
-    font-size: var(--text-sm);
+    display: none;
   }
   .map-frame {
-    min-height: 220px;
-    height: max(220px, calc(100dvh - 24rem));
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    overflow-y: auto;
+    border: 0;
+    border-radius: 0;
+  }
+  .map-canvas {
+    position: relative;
+    min-height: 9rem;
+    flex: 1;
   }
   .map-status {
     right: 0.5rem;

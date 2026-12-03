@@ -1,17 +1,18 @@
+import { PreferredCityService } from '../../../core/services/preferred-city.service';
+import { CityListComponent } from '../../../shared/components/city-list/city-list.component';
 import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { APP_BRAND } from '../../../shared/constants/app-brand';
 import { LocationSettingsService } from '../../../core/services/location-settings.service';
 import { CitiesService } from '../../../core/services/cities.service';
-import { UserService } from '../../../core/services/user.service';
 import type { Municipio } from '../../../shared/models/municipio';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
 @Component({
   selector: 'app-onboarding-location',
-  imports: [OpsErrorModalComponent, TranslatePipe, AppIconComponent],
+  imports: [CityListComponent, OpsErrorModalComponent, TranslatePipe, AppIconComponent],
   template: `
     <div class="location-page">
       <header class="location-header">
@@ -50,21 +51,7 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
           <div class="city-picker" (click)="$event.stopPropagation()">
             <h3>{{ 'onboarding.location.cityPickerTitle' | translate }}</h3>
             <p class="city-picker-desc">{{ 'onboarding.location.cityPickerDesc' | translate }}</p>
-            <div class="city-list">
-              @for (city of municipios(); track city.id) {
-                <button
-                  type="button"
-                  class="city-option"
-                  [class.selected]="selectedCity()?.id === city.id"
-                  [attr.aria-pressed]="selectedCity()?.id === city.id"
-                  [disabled]="savingCity()"
-                  (click)="selectedCity.set(city)"
-                >
-                  {{ city.nombre }}
-                  <small>{{ city.provincia }}</small>
-                </button>
-              }
-            </div>
+            <app-city-list class="city-list onboarding" [cities]="municipios()" [(selected)]="selectedCity" [disabled]="savingCity()" />
             @if (!requestError() && message()) {
               <p class="location-feedback" role="status">{{ message() | translate }}</p>
             }
@@ -88,8 +75,8 @@ export class OnboardingLocationComponent {
   readonly requestError = signal<unknown>(null);
   private readonly router = inject(Router);
   private readonly locationService = inject(LocationSettingsService);
+  private readonly preferredCity = inject(PreferredCityService);
   private readonly citiesService = inject(CitiesService);
-  readonly userService = inject(UserService);
   readonly brand = APP_BRAND;
   readonly municipios = signal<Municipio[]>([]);
   readonly showCityPicker = signal(false);
@@ -126,18 +113,8 @@ export class OnboardingLocationComponent {
     this.requestError.set(null);
     this.message.set('');
     try {
-      const contractId = this.citiesService.contractIdFor(id);
-      this.locationService.setPreferredCity(id, name, contractId, true);
-      const savedSettings = this.locationService.settings();
-      // TODO(OPS): Leave synchronization pending while OPS does not retain contractId.
-      try {
-        const result = await this.userService.updatePreferredContract(contractId);
-        if (result.success) this.locationService.confirmPreferredCitySync(savedSettings);
-        else this.requestError.set(this.userService.lastError());
-      } catch (error) {
-        this.requestError.set(error);
-        // The local choice remains usable even when OPS cannot synchronize it.
-      }
+      const { syncError } = await this.preferredCity.save(id, name);
+      this.requestError.set(syncError);
       this.showCityPicker.set(false);
       this.message.set(
         this.locationService.settings().preferredCitySyncPending

@@ -21,7 +21,7 @@ export class NavigationToCarService {
     return true;
   }
 
-  private hasValidCoordinates(target: CarNavigationTarget): boolean {
+  hasValidCoordinates(target: CarNavigationTarget): boolean {
     return (
       typeof target.latitude === 'number' &&
       typeof target.longitude === 'number' &&

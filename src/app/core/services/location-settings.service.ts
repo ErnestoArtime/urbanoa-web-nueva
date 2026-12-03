@@ -93,6 +93,16 @@ export class LocationSettingsService {
     }
   }
 
+  recordCurrentPosition(latitude: number, longitude: number): void {
+    this.patch({
+      permissionState: 'granted',
+      useCurrentLocation: true,
+      lastLatitude: latitude,
+      lastLongitude: longitude,
+      lastUpdatedAt: new Date().toISOString(),
+    });
+  }
+
   setPreferredCity(cityId: string, cityName: string, contractId?: number, syncPending = false): void {
     if (!cityId.trim() || !cityName.trim()) throw new Error('El municipio preferido es obligatorio');
     this.patch({

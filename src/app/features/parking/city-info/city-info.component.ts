@@ -27,6 +27,11 @@ import { ParkingFlowStore } from '../parking-flow.store';
               ><app-icon name="phone" [size]="24" [stroke]="false" /><span>{{ city.phone }}</span></a
             >
           }
+          @if (city.email) {
+            <a class="contact-row" [href]="'mailto:' + city.email"
+              ><app-icon name="email" [size]="24" [stroke]="false" /><span>{{ city.email }}</span></a
+            >
+          }
           @if (city.address) {
             <a class="contact-row" [href]="mapsUrl(city.address)" target="_blank" rel="noopener">
               <app-icon name="location" [size]="24" [stroke]="false" /><span>{{ city.address }}</span>

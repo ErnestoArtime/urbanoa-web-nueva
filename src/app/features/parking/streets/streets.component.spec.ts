@@ -23,7 +23,7 @@ describe('ParkingStreetsComponent back navigation', () => {
         },
         { provide: CitiesService, useValue: { contractIdFor: () => 3 } },
         { provide: StreetsService, useValue: { getStreets: async () => ({ data: [] }) } },
-        { provide: TranslationService, useValue: { translate: (key: string) => key } },
+        { provide: TranslationService, useValue: { translate: (key: string) => key, currentLang$: () => 'es' } },
       ],
     });
     const fixture = TestBed.createComponent(ParkingStreetsComponent);
@@ -37,5 +37,48 @@ describe('ParkingStreetsComponent back navigation', () => {
     expect(fixture.componentInstance.streetParams({ id: 1, name: 'Calle', zoneId: 2, zoneDescription: 'Azul' })['selectionOrigin']).toBe(
       'streets',
     );
+  });
+
+  it('sorts streets alphabetically ignoring case and accents', async () => {
+    TestBed.configureTestingModule({
+      imports: [ParkingStreetsComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap({ city: 'zarautz', cityName: 'Zarautz', origin: 'map' }) } },
+        },
+        { provide: CitiesService, useValue: { contractIdFor: () => 3 } },
+        {
+          provide: StreetsService,
+          useValue: {
+            getStreets: async () => ({
+              data: [
+                { id: 1, name: 'Zumalakarregi', zoneId: 1, zoneDescription: 'Azul' },
+                { id: 2, name: 'álava', zoneId: 1, zoneDescription: 'Azul' },
+                { id: 3, name: 'Calle 10', zoneId: 1, zoneDescription: 'Azul' },
+                { id: 4, name: 'Calle 2', zoneId: 1, zoneDescription: 'Azul' },
+                { id: 5, name: 'Bidebarrieta', zoneId: 1, zoneDescription: 'Azul' },
+              ],
+            }),
+          },
+        },
+        { provide: TranslationService, useValue: { translate: (key: string) => key, currentLang$: () => 'es' } },
+      ],
+    });
+    const fixture = TestBed.createComponent(ParkingStreetsComponent);
+    await fixture.whenStable();
+    const component = fixture.componentInstance;
+    expect(component.filteredStreets().map((street) => street.name)).toEqual([
+      'álava',
+      'Bidebarrieta',
+      'Calle 2',
+      'Calle 10',
+      'Zumalakarregi',
+    ]);
+    expect(component.backRoute).toBe('/app/parking');
+    component.search.set('azul');
+    expect(component.filteredStreets()).toEqual([]);
   });
 });
