@@ -1,7 +1,8 @@
+import { SwipeToPayComponent } from '../../../shared/components/swipe-to-pay/swipe-to-pay.component';
 import { formatEuroNumber } from '../../../core/utils/euro-format';
 import { EuroPipe } from '../../../shared/pipes/euro.pipe';
 import { ConnectivityService } from '../../../core/services/connectivity.service';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { canMoveFineToHistory, FineStatus, UnpaidFinesService } from '../../../core/services/unpaid-fines.service';
@@ -28,6 +29,7 @@ import { AuthService } from '../../../core/services/auth.service';
   selector: 'app-unpaid-fine-detail',
   imports: [
     EuroPipe,
+    SwipeToPayComponent,
     RouterLink,
 
     TranslatePipe,
@@ -66,7 +68,15 @@ import { AuthService } from '../../../core/services/auth.service';
                 <app-operation-icon [type]="operationType.UNPAID_FINES" />
                 <strong>{{ 'ops.fineDetail.sanction' | translate }}</strong>
               </div>
-              <strong class="fine-detail-amount">{{ fine.amount }}</strong>
+              @if (fine.status === fineStatus.PAYABLE && fine.discountPercent && fine.originalAmount) {
+                <del class="fine-original-amount">{{ fine.originalAmount }}</del>
+                <div class="fine-early-payment">
+                  <span>{{ 'ops.fineDetail.earlyPayment' | translate }}</span>
+                  <strong class="fine-detail-amount">{{ fine.amount }}</strong>
+                </div>
+              } @else {
+                <strong class="fine-detail-amount">{{ fine.amount }}</strong>
+              }
             </section>
             @if (fine.status === fineStatus.PAYABLE && fine.earlyPaymentDeadline) {
               <div class="fine-detail-row">
@@ -142,12 +152,12 @@ import { AuthService } from '../../../core/services/auth.service';
                   @for (card of walletService.cards(); track card.id) {
                     <label
                       class="payment-card-option"
-                      [class.selected]="selectedCardId() === card.id"
+                      [class.selected]="effectiveCardId() === card.id"
                       [class.disabled]="!isCardUsable(card)"
                       ><input
                         type="radio"
                         name="fine-card"
-                        [checked]="selectedCardId() === card.id"
+                        [checked]="effectiveCardId() === card.id"
                         [disabled]="!isCardUsable(card)"
                         (change)="selectedCardId.set(card.id)"
                       /><span
@@ -162,14 +172,11 @@ import { AuthService } from '../../../core/services/auth.service';
           </div>
           <footer class="fine-detail-footer">
             @if (fine.status === fineStatus.PAYABLE) {
-              <button
-                type="button"
-                class="btn btn-primary btn-block"
-                (click)="pay()"
-                [disabled]="paying() || !connectivity.online() || (insufficientFunds() && !selectedCardId())"
-              >
-                {{ 'ops.fineDetail.pay' | translate }} {{ fine.amount }}
-              </button>
+              <app-swipe-to-pay
+                [label]="payLabel(fine.amount)"
+                [disabled]="paying() || !connectivity.online() || (insufficientFunds() && !effectiveCardId())"
+                (complete)="pay()"
+              />
             } @else if (canMoveToHistory()) {
               <button
                 type="button"
@@ -228,6 +235,7 @@ export class UnpaidFineDetailComponent {
       fine && canMoveFineToHistory({ type: OperationType.UNPAID_FINES, fineStatus: fine.status, timePeriod: fine.timePeriod }),
     );
   });
+  private readonly swipe = viewChild(SwipeToPayComponent);
   readonly selectedCardId = signal(this.walletService.defaultCardId());
   readonly isCardUsable = isCardUsable;
   readonly usableCards = computed(() => this.walletService.cards().filter((card) => isCardUsable(card)));
@@ -290,10 +298,15 @@ export class UnpaidFineDetailComponent {
     return this.translationService.translate('ops.fineDetail.paidWithWallet', params);
   });
 
-  readonly insufficientFunds = () => {
-    if (!this.fine) return false;
-    return this.walletService.balance() < this.numericAmount() || !this.usableCards().length;
-  };
+  readonly insufficientFunds = computed(() => this.cardAmount() > 0);
+  readonly effectiveCardId = computed(() => {
+    const cards = this.usableCards();
+    return cards.find(({ id }) => id === this.selectedCardId())?.id ?? cards[0]?.id ?? '';
+  });
+
+  payLabel(amount: string): string {
+    return this.translationService.translate('ops.fineDetail.swipeToPay').replace('%s', () => amount);
+  }
 
   async pay(): Promise<void> {
     if (this.paying() || this.movingToHistory() || this.paid()) return;
@@ -302,13 +315,13 @@ export class UnpaidFineDetailComponent {
       return;
     }
     const fine = this.fine;
-    if (!fine) return;
+    if (!fine || fine.status !== FineStatus.PAYABLE) return;
     const walletAmt = this.walletAmount();
     const cardAmt = this.cardAmount();
     this.paying.set(true);
     this.paymentChallenge.clear();
     try {
-      const result = await this.unpaidFinesService.payFine(fine.id, this.selectedCardId());
+      const result = await this.unpaidFinesService.payFine(fine.id, this.effectiveCardId());
       if (this.fineId !== fine.id) return;
       if (result.challengeUrl) {
         this.paymentChallenge.begin({
@@ -337,6 +350,7 @@ export class UnpaidFineDetailComponent {
       this.errorMessage.set(apiErrorMessage(error, this.translationService));
     } finally {
       this.paying.set(false);
+      this.swipe()?.reset();
     }
   }
 

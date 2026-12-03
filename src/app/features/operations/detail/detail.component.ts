@@ -1,5 +1,6 @@
+import { NavigationToCarService } from '../../../core/services/navigation-to-car.service';
 import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
-import { joinParts } from '../../../shared/utils/join-parts';
+import { ticketLocationLabel } from '../../../shared/utils/ticket-location';
 import { formatEuro } from '../../../core/utils/euro-format';
 import { EuroPipe } from '../../../shared/pipes/euro.pipe';
 import { RuntimeStyleDirective } from '../../../shared/directives/runtime-style.directive';
@@ -181,23 +182,21 @@ import { TicketCutAlignDirective } from '../../../shared/directives/ticket-cut-a
           } @else if (isTicketStyleOperation()) {
             <div class="ticket-shell">
               <article appTicketCutAlign class="ticket-card" [appRuntimeStyle]="{ '--ticket-header-color': ticketHeaderColor() }">
-                <div class="ticket-accent"></div>
+                <div class="ticket-accent">{{ ticketLocationLabel(operation) }}</div>
                 <div class="ticket-header">
                   <app-operation-icon [type]="operation.type" />
                   <div>
-                    <strong>{{ operation.plate }}</strong
-                    ><span>{{ joinParts([operation.zone, operation.cityName]) }}</span>
+                    <strong>{{ operation.plate }}</strong>
+                    @if (transactionId(); as number) {
+                      <span>{{ 'ops.detail.operationId' | translate }} {{ number }}</span>
+                    }
                     @if (operation.ticketName) {
                       <small class="ticket-context">{{ operation.ticketName }}</small>
                     }
                   </div>
                   <div class="ticket-date">
-                    @if (isRefundOperation() && transactionId()) {
-                      <small># {{ transactionId() }}</small>
-                    } @else {
-                      <small>{{ 'ops.detail.date' | translate }}</small>
-                    }
-                    <strong>{{ operation.date }}</strong>
+                    <small>{{ 'ops.detail.date' | translate }}</small>
+                    <strong>{{ dateTime(operation) }}</strong>
                   </div>
                 </div>
                 <div class="ticket-timeline">
@@ -243,6 +242,24 @@ import { TicketCutAlignDirective } from '../../../shared/directives/ticket-cut-a
                 }
               </article>
             </div>
+            @if (parkingCoordinates(); as coordinates) {
+              <section class="operation-location">
+                <h2>{{ 'ops.detail.location' | translate }}</h2>
+                @if (operation.street) {
+                  <p>{{ operation.street }}</p>
+                }
+                <app-location-map
+                  [latitude]="coordinates.latitude"
+                  [longitude]="coordinates.longitude"
+                  [label]="'ops.detail.location' | translate"
+                />
+              </section>
+            } @else if (operation.street) {
+              <section class="operation-location">
+                <h2>{{ 'ops.detail.location' | translate }}</h2>
+                <p>{{ operation.street }}</p>
+              </section>
+            }
           } @else {
             <article
               class="info-detail card"
@@ -273,7 +290,7 @@ import { TicketCutAlignDirective } from '../../../shared/directives/ticket-cut-a
   styleUrl: './detail.component.css',
 })
 export class OperationsDetailComponent {
-  readonly joinParts = joinParts;
+  readonly ticketLocationLabel = ticketLocationLabel;
   operationError(): unknown {
     return this.service.responseError?.();
   }
@@ -340,6 +357,7 @@ export class OperationsDetailComponent {
     () => this.op()?.paymentBreakdown?.cardLabel || this.op()?.cardLabel || this.translationService.translate('ops.detail.card'),
   );
   readonly paymentMethodLabel = computed(() => {
+    if (this.isRefundOperation() && this.op()?.cardLabel) return this.op()!.cardLabel!;
     const wallet = this.walletPaymentAmount();
     const card = this.cardPaymentAmount();
     if (wallet > 0 && card > 0)
@@ -377,20 +395,14 @@ export class OperationsDetailComponent {
     if (!operation) return '';
     return [operation.sectorName, this.citiesService.nameFor(operation)].filter(Boolean).join(' · ');
   });
-  readonly fineCoordinates = computed(() => {
+  private readonly navigation = inject(NavigationToCarService);
+  readonly parkingCoordinates = computed(() => (this.isTicketStyleOperation() ? this.coordinates() : null));
+  readonly fineCoordinates = computed(() => (this.isFinePaymentDetail() ? this.coordinates() : null));
+  private coordinates(): { latitude: number; longitude: number } | null {
     const operation = this.op();
-    if (!operation || !this.isFinePaymentDetail()) return null;
-    const { latitude, longitude } = operation;
-    if (
-      !Number.isFinite(latitude) ||
-      !Number.isFinite(longitude) ||
-      Math.abs(latitude!) > 90 ||
-      Math.abs(longitude!) > 180 ||
-      (latitude === 0 && longitude === 0)
-    )
-      return null;
-    return { latitude: latitude!, longitude: longitude! };
-  });
+    if (!operation || !this.navigation.hasValidCoordinates(operation)) return null;
+    return { latitude: operation.latitude!, longitude: operation.longitude! };
+  }
   readonly detailRows = computed(() => {
     const o = this.op();
     if (!o) return [];

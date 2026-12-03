@@ -14,7 +14,7 @@ export const OPERATIONS_ROUTES: Routes = [
       },
       {
         path: 'detail/:id',
-        title: 'ops.detail.title',
+        title: 'ops.title',
         loadComponent: () => import('./detail/detail.component').then((m) => m.OperationsDetailComponent),
       },
       {

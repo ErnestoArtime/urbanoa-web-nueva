@@ -268,7 +268,6 @@ export class ReportComponent {
     if (range.days) {
       start.setUTCDate(start.getUTCDate() - range.days);
     } else {
-      // Kotlin LocalDate.minus clamps month/year subtraction to the last valid day.
       const originalDay = start.getUTCDate();
       start.setUTCDate(1);
       start.setUTCMonth(start.getUTCMonth() - (range.months ?? (range.years ?? 0) * 12));

@@ -48,7 +48,7 @@ describe('OperationsLayoutComponent', () => {
     expect(fixture.componentInstance.unpaidFinesCount()).toBe(1);
     expect(banner()).toBeNull();
     expect(skeleton()).not.toBeNull();
-    expect(view.querySelector('app-date-range-filter')).not.toBeNull();
+    expect(view.querySelector('.ops-range')?.textContent?.trim()).toMatch(/^\d+\/\d+\/\d{4} - \d+\/\d+\/\d{4}$/);
 
     finishDefaultRange([]);
     await Promise.resolve();

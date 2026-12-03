@@ -1,4 +1,4 @@
-import type { OperationType } from './operation-type';
+import { OperationType } from './operation-type';
 
 export interface OperationPaymentBreakdown {
   walletAmount: number;
@@ -57,4 +57,16 @@ export interface Operation {
   ticketId?: number;
   ticketName?: string;
   street?: string;
+}
+
+export function operationTime(operation: Operation): string {
+  return operation.operationTime ?? operation.startTime ?? operation.endTime ?? '';
+}
+
+export function isParkingOperation(operation: Operation): boolean {
+  return operation.type === OperationType.PARKING || operation.type === OperationType.PARKING_EXTENSION;
+}
+
+export function isFreeParkingOperation(operation: Operation): boolean {
+  return isParkingOperation(operation) && Math.abs(operation.amount) < 0.005;
 }

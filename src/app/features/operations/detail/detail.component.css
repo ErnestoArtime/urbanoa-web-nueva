@@ -214,9 +214,20 @@
       right top / 51% 100% no-repeat;
 }
 .ticket-accent {
-  height: 14px;
-  border-radius: 16px 16px 0 0;
+  min-height: 28px;
+  padding: 0.3rem 0.75rem;
   background: var(--ticket-header-color, var(--color-sector-fallback));
+  color: var(--color-on-primary);
+  text-align: center;
+}
+.operation-location {
+  margin-top: 1rem;
+}
+.operation-location h2 {
+  font-size: var(--text-base);
+}
+.operation-location p {
+  margin-block: 0.35rem;
 }
 .ticket-header {
   display: grid;

@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { OperationType } from '../../shared/models/operation-type';
-import type { Operation } from '../../shared/models/operation';
+import { operationTime, type Operation } from '../../shared/models/operation';
 import { OPS_ENDPOINTS } from '../api/ops-endpoints';
 import { OpsApiClient } from '../api/ops-api-client.service';
 import { OpsApiError } from '../api/ops-api.types';
@@ -76,6 +76,8 @@ export interface ActiveParking {
   vehicleId: string;
   cityName?: string;
   zone: string;
+  zoneName?: string;
+  sectorName?: string;
   amount?: number;
   startTime: string;
   startDayLabel?: string;
@@ -378,6 +380,20 @@ export class OperationsService {
     this.activeSource.set('remote');
   }
 
+  futureParkings(vehicles: readonly { id: string; plate: string }[]): ActiveParking[] {
+    const operations = this.operations();
+    return operations
+      .filter(({ type, timePeriod }) => timePeriod === 3 && (type === OperationType.PARKING || type === OperationType.PARKING_EXTENSION))
+      .map((operation) => this.enrichExtensionContext(operation, operations))
+      .sort((a, b) => this.operationTimestamp(b) - this.operationTimestamp(a))
+      .map((operation) => ({
+        ...this.activeParkingFromOperation(operation, vehicles),
+        refundable: operation.refundable ? 1 : 0,
+        extension: operation.extension ? 1 : 0,
+        canExtend: false,
+      }));
+  }
+
   private upsertActiveParking(parking: ActiveParking): void {
     this._activeParkings.update((current) => [...current.filter((item) => item.id !== parking.id), parking]);
   }
@@ -450,6 +466,8 @@ export class OperationsService {
       plate,
       vehicleId: vehicle?.id ?? plate,
       cityName: operation.cityName,
+      zoneName: operation.zoneName,
+      sectorName: operation.sectorName,
       zone: operation.sectorName || operation.zoneName || operation.zone || '',
       amount: operation.amount,
       startTime: operation.startTime ?? '',
@@ -488,9 +506,9 @@ export class OperationsService {
     this._activeLoading.set(this.activeLoadingRequests > 0);
   }
 
-  private operationTimestamp(operation: Operation): number {
-    if (operation.operationDate) return parseOpsDate(operation.operationDate).getTime();
-    return this.operationDateTime(operation.date, operation.startTime ?? operation.endTime).getTime();
+  operationTimestamp(operation: Operation): number {
+    const timestamp = operation.operationDate ? parseOpsDate(operation.operationDate).getTime() : NaN;
+    return Number.isFinite(timestamp) ? timestamp : this.operationDateTime(operation.date, operationTime(operation)).getTime();
   }
 
   private operationDateTime(date: string, time?: string): Date {
