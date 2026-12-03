@@ -1,19 +1,13 @@
 import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { TranslationService } from '../../../core/services/translation.service';
-import { apkPasswordValidator } from '../../../shared/utils/password-validation';
+import { apkPasswordValidator, passwordsMatch } from '../../../shared/utils/password-validation';
 import { Component, inject, input, signal } from '@angular/core';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { LucideEye, LucideEyeOff, LucideKeyRound } from '@lucide/angular';
 import { apiErrorMessage } from '../../../core/http/api-error-key';
 import { PasswordService } from '../../../core/services/password.service';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
-
-function passwordsMatch(control: AbstractControl): ValidationErrors | null {
-  const password = control.get('password')?.value;
-  const confirmation = control.get('confirmation')?.value;
-  return password && confirmation && password !== confirmation ? { passwordMismatch: true } : null;
-}
 
 @Component({
   selector: 'app-reset-password-confirm',

@@ -4,9 +4,9 @@ import { legalContentPath } from '../../../core/utils/legal-content-path';
 import { WebContentComponent } from '../../account/web-content/web-content.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
 import { TranslationService } from '../../../core/services/translation.service';
-import { apkPasswordValidator } from '../../../shared/utils/password-validation';
+import { apkPasswordValidator, passwordsMatch } from '../../../shared/utils/password-validation';
 import { Component, HostListener, inject, signal } from '@angular/core';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { LucideEye, LucideEyeOff } from '@lucide/angular';
 import { apiErrorMessage } from '../../../core/http/api-error-key';
@@ -14,12 +14,6 @@ import { AuthService } from '../../../core/services/auth.service';
 import { APP_BRAND } from '../../../shared/constants/app-brand';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { FOREIGN_PLATE_MAX_LENGTH, isValidPlate, normalizePlate } from '../../../shared/utils/plate-validation';
-
-function passwordsMatch(control: AbstractControl): ValidationErrors | null {
-  const password = control.get('password')?.value;
-  const confirmation = control.get('confirmation')?.value;
-  return password && confirmation && password !== confirmation ? { passwordMismatch: true } : null;
-}
 
 @Component({
   selector: 'app-register',
@@ -159,7 +153,12 @@ function passwordsMatch(control: AbstractControl): ValidationErrors | null {
       }
     </main>
   `,
-  styleUrls: ['../../../shared/styles/auth-flow.css', './register.component.css'],
+  styleUrls: [
+    '../../../shared/styles/outlined-field.css',
+    '../../../shared/styles/auth-flow.css',
+    '../../../shared/styles/password-field.css',
+    './register.component.css',
+  ],
 })
 export class RegisterComponent {
   private readonly errorTranslation = inject(TranslationService);

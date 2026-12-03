@@ -61,7 +61,12 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
       </section>
     </main>
   `,
-  styleUrls: ['../../../shared/styles/auth-panel.css', '../../../shared/styles/auth-flow.css', './login.component.css'],
+  styleUrls: [
+    '../../../shared/styles/auth-panel.css',
+    '../../../shared/styles/auth-flow.css',
+    '../../../shared/styles/password-field.css',
+    './login.component.css',
+  ],
 })
 export class LoginComponent {
   private readonly authService = inject(AuthService);

@@ -7,3 +7,9 @@ export function isValidApkPassword(password: string): boolean {
 
 export const apkPasswordValidator: ValidatorFn = (control) =>
   isValidApkPassword(String(control.value ?? '')) ? null : { apkPassword: true };
+
+export const passwordsMatch: ValidatorFn = (control) => {
+  const password = control.get('password')?.value;
+  const confirmation = control.get('confirmation')?.value;
+  return password && confirmation && password !== confirmation ? { passwordMismatch: true } : null;
+};
