@@ -1,0 +1,58 @@
+.install-banner {
+  position: fixed;
+  z-index: 190;
+  inset-inline: 0.75rem;
+  inset-block-end: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 0.75rem);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.625rem 0.75rem;
+  align-items: center;
+  max-inline-size: 30rem;
+  margin-inline: auto;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-md);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.install-banner-icon {
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+}
+
+.install-banner-body {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.install-banner-body span {
+  color: var(--color-text-muted);
+}
+
+.install-banner-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.install-banner-actions button {
+  min-block-size: 2.25rem;
+  padding: 0.25rem 0.875rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.install-banner-actions .install-banner-primary {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--palette-white);
+  font-weight: var(--font-medium);
+}
