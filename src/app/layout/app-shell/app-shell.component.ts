@@ -180,15 +180,13 @@ export class AppShellComponent {
     return this.router.url.split(/[?#]/, 1)[0].replace(/\/+$/, '') === '/app' || this.router.url.startsWith('/app/');
   }
 
-  showBottomNav = () => {
-    const u = this.url();
-    return MAIN_TAB_PATHS.some((p) => u === p || u === p + '/');
-  };
+  private isMainTab(): boolean {
+    return MAIN_TAB_PATHS.includes(this.url().split(/[?#]/, 1)[0].replace(/\/+$/, ''));
+  }
 
-  showHeader = () => {
-    const u = this.url();
-    return !MAIN_TAB_PATHS.some((p) => u === p || u === p + '/');
-  };
+  showBottomNav = () => this.isMainTab();
+
+  showHeader = () => !this.isMainTab();
 
   showBack = () => true;
 

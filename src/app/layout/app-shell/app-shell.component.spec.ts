@@ -56,6 +56,15 @@ describe('AppShellComponent real navigation loading', () => {
     expect(component.showRouteLoader()).toBeTrue();
   });
 
+  it('treats a main tab with query params as that tab', async () => {
+    const fixture = TestBed.createComponent(AppShellComponent);
+    events.next(new NavigationEnd(1, '/app/parking?cityId=1', '/app/parking?cityId=1'));
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.showHeader()).toBeFalse();
+    expect(fixture.componentInstance.showBottomNav()).toBeTrue();
+  });
+
   it('keeps loading during an unfinished navigation and releases subscriptions on destroy', async () => {
     const fixture = TestBed.createComponent(AppShellComponent);
     events.next(new NavigationStart(1, '/app/home'));

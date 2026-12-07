@@ -45,6 +45,8 @@ export class AppHeaderComponent {
     }
 
     const previousSteps: Record<string, string> = {
+      '/app/parking/cities': '/app/parking',
+      '/app/parking/city-info': '/app/parking',
       '/app/parking/tickets': '/app/parking',
       '/app/parking/ticket': '/app/parking/tickets',
       '/app/parking/time-steps': '/app/parking/tickets',
