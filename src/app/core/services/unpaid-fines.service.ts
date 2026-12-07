@@ -74,6 +74,11 @@ export function isHistoricalUnpaidFine(operation: Operation): boolean {
   return operation.type === OperationType.UNPAID_FINES && operation.timePeriod === 1 && operation.fineStatus !== FineStatus.PAYABLE;
 }
 
+export function operationDisplayAmount(operation: Operation): number {
+  if (isHistoricalUnpaidFine(operation) && operation.fineAmount) return -operation.fineAmount;
+  return operation.amount;
+}
+
 export function canMoveFineToHistory(operation: Pick<Operation, 'type' | 'fineStatus' | 'timePeriod'>): boolean {
   return (
     operation.type === OperationType.UNPAID_FINES &&

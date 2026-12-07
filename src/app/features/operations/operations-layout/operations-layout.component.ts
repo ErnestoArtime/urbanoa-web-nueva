@@ -13,7 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { type DateRange } from '../../../shared/components/date-range-filter/date-range-filter.component';
 import { OperationType, OPERATION_TYPE_LABELS } from '../../../shared/models/operation-type';
-import { UnpaidFinesService, isHistoricalUnpaidFine } from '../../../core/services/unpaid-fines.service';
+import { UnpaidFinesService, isHistoricalUnpaidFine, operationDisplayAmount } from '../../../core/services/unpaid-fines.service';
 import { OperationsService, type ActiveParking } from '../../../core/services/operations.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
 import { ParkingSessionService } from '../../../core/services/parking-session.service';
@@ -105,7 +105,14 @@ import { OPERATION_PERIODS, operationPeriod } from '../operation-period';
                   (goToCar)="onGoToCar($event)"
                 />
               } @empty {
-                <p class="ops-empty-live">{{ 'ops.noActive' | translate }}</p>
+                @if (operationsSource() === 'error') {
+                  <div class="operations-error">
+                    <p class="ops-empty-live">{{ 'ops.loadError' | translate }}</p>
+                    <button type="button" class="btn btn-secondary" (click)="retryOperations()">{{ 'common.retry' | translate }}</button>
+                  </div>
+                } @else {
+                  <p class="ops-empty-live">{{ 'ops.noActive' | translate }}</p>
+                }
               }
             }
           </section>
@@ -173,6 +180,7 @@ import { OPERATION_PERIODS, operationPeriod } from '../operation-period';
         <ul class="history-group-items">
           @for (op of items; track op.id) {
             <li>
+              @let amount = rowAmount(op);
               <a
                 [routerLink]="['/app/operations/detail', op.id]"
                 class="ops-row"
@@ -193,9 +201,7 @@ import { OPERATION_PERIODS, operationPeriod } from '../operation-period';
                 <div class="ops-row-end">
                   <span class="ops-row-date">{{ op.date }}</span>
                   <span class="ops-row-amount">
-                    <span class="ops-chip" [class.ops-chip-credit]="op.amount > 0"
-                      >{{ op.amount > 0 ? '+' : '' }}{{ op.amount | euro }}</span
-                    >
+                    <span class="ops-chip" [class.ops-chip-credit]="amount > 0">{{ amount > 0 ? '+' : '' }}{{ amount | euro }}</span>
                     <app-icon name="chevrolenRight" [size]="24" [stroke]="false" />
                   </span>
                 </div>
@@ -265,6 +271,7 @@ export class OperationsLayoutComponent implements OnInit {
     () => this.unpaidFinesCount() > 0 && (this.finesRangeReady() || (this.finesOpenWhileFiltering() && this.isUnpaidFinesRoute())),
   );
   readonly OperationType = OperationType;
+  readonly rowAmount = operationDisplayAmount;
   readonly OPERATION_TYPE_LABELS = OPERATION_TYPE_LABELS;
   readonly activeParkings = computed(() => [
     ...this.parkingSessionService.activeParkings(),

@@ -90,12 +90,26 @@ describe('OperationsLayoutComponent', () => {
     expect(api.post.calls.mostRecent().args[1]).toEqual(failedQuery);
     expect(skeleton()).not.toBeNull();
 
-    finishRetry([fine, { operationNumber: 8, operationType: 1, opDate: '120000221126' }]);
+    finishRetry([
+      fine,
+      { operationNumber: 8, operationType: 1, opDate: '120000221126', duration: 60, parkingDuration: 90 },
+      {
+        operationNumber: 9,
+        operationType: 104,
+        fineStatus: 2,
+        timePeriod: 1,
+        opDate: '120000221126',
+        paymentAmount: 1000,
+        fineAmount: 8000,
+      },
+    ]);
     await Promise.resolve();
     await fixture.whenStable();
     expect(skeleton()).toBeNull();
     expect(banner()).not.toBeNull();
     expect(view.querySelector('.history-group-items a')).not.toBeNull();
+    expect(view.querySelector('.ops-row-duration')?.textContent?.trim()).toBe('1h');
+    expect(view.querySelector('.historic-fine-item .ops-chip')?.textContent?.trim()).toMatch(/^-80,00\s*€$/);
 
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/app/operations/unpaid-fines');

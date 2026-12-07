@@ -198,6 +198,8 @@ export class OperationsService {
   readonly lastError = signal<string | null>(null);
   readonly responseError = signal<unknown>(null);
 
+  private syncedVehicles: readonly { id: string; plate: string }[] = [];
+
   load(
     dateStart?: string,
     dateEnd?: string,
@@ -267,6 +269,7 @@ export class OperationsService {
           ),
       );
       this.source.set('remote');
+      if (this.activeSource() !== 'idle') this.syncActiveParkingsFromOperations(this.syncedVehicles);
       this.lastSuccessfulLoad = { key: requestKey, at: Date.now() };
       if (this.historyRange) void this.loadHistory(this.historyRange.from, this.historyRange.to, { refresh: true });
     } catch (error) {
@@ -369,6 +372,7 @@ export class OperationsService {
       return;
     }
 
+    this.syncedVehicles = vehicles;
     const allOperations = this._operations();
     const activeOperations = this.activeParkingOperations()
       .filter((operation) => contractId === undefined || operation.contractId === contractId)
@@ -666,7 +670,7 @@ export class OperationsService {
         : [OperationType.PARKING, OperationType.REFUND].includes(item.operationType)
           ? (start ?? operationTime)
           : operationTime;
-    const duration = item.parkingDuration ?? item.duration;
+    const duration = item.duration ?? item.parkingDuration;
     const fineStatus = [1, 2, 3].includes(item.fineStatus ?? 0) ? (item.fineStatus as 1 | 2 | 3) : undefined;
     return {
       id: String(

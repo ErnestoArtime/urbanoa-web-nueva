@@ -65,6 +65,28 @@ describe('OperationsService stored data migration', () => {
     expect(api.post.calls.mostRecent().args[1]).toEqual(filters);
   });
 
+  it('keeps the live list in step when a later reload moves a parking from future to current', async () => {
+    const parking = {
+      operationNumber: 9,
+      operationType: 1,
+      plate: 'AAA111',
+      opDate: '200000061226',
+      parkingStartDate: '090000071226',
+      parkingEndDate: '103000071226',
+    };
+    const api = jasmine.createSpyObj<OpsApiClient>('OpsApiClient', ['post', 'serverNow']);
+    api.serverNow.and.returnValue(new Date('2026-12-07T08:30:00Z'));
+    api.post.and.resolveTo([{ ...parking, timePeriod: 3 }]);
+    TestBed.overrideProvider(OpsApiClient, { useValue: api });
+    TestBed.overrideProvider(OpsSessionService, { useValue: { token: () => 'token' } });
+    const service = TestBed.inject(OperationsService);
+    await service.load();
+    service.syncActiveParkingsFromOperations([{ id: 'vehicle-1', plate: 'AAA111' }]);
+    api.post.and.resolveTo([{ ...parking, timePeriod: 2 }]);
+    await service.load();
+    expect(service.activeParkings().map(({ operationId, vehicleId }) => [operationId, vehicleId])).toEqual([['9', 'vehicle-1']]);
+  });
+
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
