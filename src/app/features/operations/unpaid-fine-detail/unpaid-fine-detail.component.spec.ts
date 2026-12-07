@@ -1,7 +1,8 @@
+import { Location } from '@angular/common';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { AuthService } from '../../../core/services/auth.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { OpsApiError } from '../../../core/api/ops-api.types';
 import { OperationsService } from '../../../core/services/operations.service';
@@ -19,6 +20,8 @@ describe('UnpaidFineDetailComponent', () => {
   );
   let fixture: ComponentFixture<UnpaidFineDetailComponent>;
   let translate: jasmine.Spy;
+  let otherFines: UnpaidFine[];
+  beforeEach(() => (otherFines = []));
 
   it('locks payment during a delayed response and releases it on failure', async () => {
     let reject!: (error: unknown) => void;
@@ -80,6 +83,7 @@ describe('UnpaidFineDetailComponent', () => {
           provide: UnpaidFinesService,
           useValue: {
             getFine: () => fine,
+            fines: () => otherFines,
             payFine: service.payFine,
             acknowledgeExpired: service.acknowledgeExpired,
           },
@@ -162,6 +166,35 @@ describe('UnpaidFineDetailComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('ops.fineDetail.acknowledgedTitle');
+  });
+
+  it('returns to the list without keeping the resolved fine in history', () => {
+    otherFines = [{ ...payableFine, id: 'fine-2' }];
+    configure(expiredFine, {});
+    const location = TestBed.inject(Location);
+    spyOn(location, 'getState').and.returnValue({ fromFinesList: true });
+    const back = spyOn(location, 'back');
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    expect(fixture.componentInstance.hasOtherFines()).toBeTrue();
+    fixture.componentInstance.leaveResolvedFine();
+    expect(back).toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('replaces the detail with operations when no fine is left and it was not opened from the list', () => {
+    configure(expiredFine, {});
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    expect(fixture.componentInstance.hasOtherFines()).toBeFalse();
+    fixture.componentInstance.leaveResolvedFine();
+    expect(navigate).toHaveBeenCalledWith(['/app/operations'], { replaceUrl: true });
+  });
+
+  it('replaces the detail with the list when other fines are left and it was not opened from the list', () => {
+    otherFines = [{ ...payableFine, id: 'fine-2' }];
+    configure(expiredFine, {});
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    fixture.componentInstance.leaveResolvedFine();
+    expect(navigate).toHaveBeenCalledWith(['/app/operations/unpaid-fines'], { replaceUrl: true });
   });
 
   it('dismisses the error modal when the close action is triggered', async () => {

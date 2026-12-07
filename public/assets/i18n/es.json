@@ -421,6 +421,7 @@
   "ops.fineDetail.paymentDate": "Fecha y hora del pago",
   "ops.unpaidFines.notFound": "Sanción no encontrada.",
   "ops.unpaidFines.back": "Volver a sanciones",
+  "ops.unpaidFines.goToOperations": "Ir a operaciones",
   "ops.fineDetail.title": "Detalle de la sanción",
   "ops.fineDetail.plate": "Matrícula:",
   "ops.fineDetail.location": "Ubicación:",

@@ -418,6 +418,7 @@
   "ops.fineDetail.paymentDate": "Date et heure du paiement",
   "ops.unpaidFines.notFound": "fr_Sanción no encontrada.",
   "ops.unpaidFines.back": "fr_Volver a sanciones",
+  "ops.unpaidFines.goToOperations": "Aller aux opérations",
   "ops.fineDetail.title": "Détails amendes",
   "ops.fineDetail.plate": "fr_Matrícula:",
   "ops.fineDetail.location": "fr_Ubicación:",

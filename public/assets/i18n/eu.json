@@ -418,6 +418,7 @@
   "ops.fineDetail.paymentDate": "Ordainketaren data eta ordua",
   "ops.unpaidFines.notFound": "eu_Sanción no encontrada.",
   "ops.unpaidFines.back": "eu_Volver a sanciones",
+  "ops.unpaidFines.goToOperations": "Joan eragiketetara",
   "ops.fineDetail.title": "Isun-xehetasuna",
   "ops.fineDetail.plate": "eu_Matrícula:",
   "ops.fineDetail.location": "eu_Ubicación:",

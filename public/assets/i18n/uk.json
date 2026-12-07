@@ -418,6 +418,7 @@
   "ops.fineDetail.paymentDate": "Payment date and time",
   "ops.unpaidFines.notFound": "uk_Sanción no encontrada.",
   "ops.unpaidFines.back": "uk_Volver a sanciones",
+  "ops.unpaidFines.goToOperations": "Go to operations",
   "ops.fineDetail.title": "Sanction details",
   "ops.fineDetail.plate": "uk_Matrícula:",
   "ops.fineDetail.location": "uk_Ubicación:",

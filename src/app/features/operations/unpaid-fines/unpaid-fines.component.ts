@@ -18,7 +18,7 @@ import { TranslationService } from '../../../core/services/translation.service';
         <ul class="fine-list">
           @for (fine of fines(); track fine.id) {
             <li>
-              <a [routerLink]="['/app/operations/unpaid-fine-detail', fine.id]" class="fine-list-card">
+              <a [routerLink]="['/app/operations/unpaid-fine-detail', fine.id]" [state]="{ fromFinesList: true }" class="fine-list-card">
                 <div class="fine-list-header">
                   <div class="fine-list-heading">
                     <app-operation-icon [type]="operationType.UNPAID_FINES" />

@@ -2,6 +2,7 @@ import { SwipeToPayComponent } from '../../../shared/components/swipe-to-pay/swi
 import { formatEuroNumber } from '../../../core/utils/euro-format';
 import { EuroPipe } from '../../../shared/pipes/euro.pipe';
 import { ConnectivityService } from '../../../core/services/connectivity.service';
+import { Location } from '@angular/common';
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
@@ -55,8 +56,8 @@ import { AuthService } from '../../../core/services/auth.service';
         type="success"
         [title]="'ops.fineDetail.acknowledgedTitle' | translate"
         [message]="'ops.fineDetail.acknowledgedMessage' | translate"
-        [primaryText]="'ops.unpaidFines.back' | translate"
-        (primaryAction)="onBackToFines()"
+        [primaryText]="hasOtherFines() ? ('ops.unpaidFines.back' | translate) : ('ops.unpaidFines.goToOperations' | translate)"
+        (primaryAction)="leaveResolvedFine()"
       />
     } @else if (!paid()) {
       <div class="page fine-detail-page">
@@ -190,7 +191,9 @@ import { AuthService } from '../../../core/services/auth.service';
           </footer>
         } @else {
           <p class="mt-2 text-muted">{{ 'ops.unpaidFines.notFound' | translate }}</p>
-          <a routerLink="/app/operations/unpaid-fines" class="btn btn-primary btn-block mt-2">{{ 'ops.unpaidFines.back' | translate }}</a>
+          <a routerLink="/app/operations" [replaceUrl]="true" class="btn btn-primary btn-block mt-2">{{
+            'ops.unpaidFines.goToOperations' | translate
+          }}</a>
         }
       </div>
     } @else {
@@ -198,8 +201,8 @@ import { AuthService } from '../../../core/services/auth.service';
         type="success"
         [title]="'ops.fineDetail.paid' | translate"
         [message]="successMessage()"
-        [primaryText]="'ops.unpaidFines.back' | translate"
-        (primaryAction)="onBackToFines()"
+        [primaryText]="hasOtherFines() ? ('ops.unpaidFines.back' | translate) : ('ops.unpaidFines.goToOperations' | translate)"
+        (primaryAction)="leaveResolvedFine()"
       />
     }
   `,
@@ -208,6 +211,7 @@ import { AuthService } from '../../../core/services/auth.service';
 export class UnpaidFineDetailComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly unpaidFinesService = inject(UnpaidFinesService);
   private readonly translationService = inject(TranslationService);
   private readonly paymentChallenge = inject(PaymentChallengeService);
@@ -229,6 +233,7 @@ export class UnpaidFineDetailComponent {
   readonly errorMessage = signal<string | null>(null);
   readonly movingToHistory = signal(false);
   readonly paying = signal(false);
+  readonly hasOtherFines = computed(() => this.unpaidFinesService.fines().some(({ id }) => id !== this.fineId));
   readonly canMoveToHistory = computed(() => {
     const fine = this.fine;
     return Boolean(
@@ -369,8 +374,14 @@ export class UnpaidFineDetailComponent {
     }
   }
 
-  onBackToFines(): void {
-    void this.router.navigate(['/app/operations/unpaid-fines']);
+  leaveResolvedFine(): void {
+    const state = this.location.getState() as { fromFinesList?: boolean } | null;
+    if (state?.fromFinesList) {
+      this.location.back();
+      return;
+    }
+    const target = this.hasOtherFines() ? '/app/operations/unpaid-fines' : '/app/operations';
+    void this.router.navigate([target], { replaceUrl: true });
   }
 
   dismissError(): void {
