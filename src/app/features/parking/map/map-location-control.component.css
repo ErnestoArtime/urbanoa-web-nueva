@@ -54,7 +54,7 @@
     transform: rotate(360deg);
   }
 }
-@media (max-width: 600px) {
+@media (max-width: 959px) {
   :host {
     top: auto;
     right: 0.85rem;

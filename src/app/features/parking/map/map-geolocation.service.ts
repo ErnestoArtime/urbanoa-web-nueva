@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { distanceMeters } from '../../../core/utils/distance';
 import { LocationSettingsService } from '../../../core/services/location-settings.service';
 import type { MapLocationState } from './map-location-control.component';
 
@@ -19,7 +20,6 @@ export const MAX_FIX_AGE_MS = 3_000;
 export const FIX_TIMEOUT_MS = 10_000;
 export const FOLLOW_MIN_INTERVAL_MS = 2_500;
 export const FOLLOW_MIN_DISTANCE_METERS = 3;
-const EARTH_RADIUS_METERS = 6_371_000;
 
 @Injectable()
 export class MapGeolocationService {
@@ -145,12 +145,4 @@ export class MapGeolocationService {
     clearTimeout(this.refineTimer);
     this.refineTimer = undefined;
   }
-}
-
-export function distanceMeters(from: Pick<GeoFix, 'lat' | 'lng'>, to: Pick<GeoFix, 'lat' | 'lng'>): number {
-  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
-  const deltaLat = toRadians(to.lat - from.lat);
-  const deltaLng = toRadians(to.lng - from.lng);
-  const a = Math.sin(deltaLat / 2) ** 2 + Math.cos(toRadians(from.lat)) * Math.cos(toRadians(to.lat)) * Math.sin(deltaLng / 2) ** 2;
-  return 2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(a));
 }

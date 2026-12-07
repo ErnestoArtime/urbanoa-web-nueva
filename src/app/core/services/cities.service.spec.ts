@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { OpsApiClient } from '../api/ops-api-client.service';
-import { CitiesService } from './cities.service';
+import { CitiesService, ParkingMunicipio } from './cities.service';
 
 describe('CitiesService', () => {
   it('does not cache failed zone loads as municipalities with no parking', async () => {
@@ -134,5 +134,33 @@ describe('CitiesService', () => {
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), { provide: OpsApiClient, useValue: api }] });
 
     expect(TestBed.inject(CitiesService).coordinatesFor({ contractId: 3, latitude: 0, longitude: 0 })).toBeNull();
+  });
+});
+
+describe('CitiesService.cityAt', () => {
+  const arrasate = {
+    contractId: 61,
+    latitude: 43.0659,
+    longitude: -2.49,
+    bounds: { south: 43.0593, north: 43.069, west: -2.5037, east: -2.482 },
+  } as ParkingMunicipio;
+  const zarautz = { contractId: 3, latitude: 43.2843, longitude: -2.1699 } as ParkingMunicipio;
+  const cityAt = (lat: number, lng: number) =>
+    TestBed.runInInjectionContext(() => new CitiesService()).cityAt({ lat, lng }, [arrasate, zarautz])?.contractId;
+
+  beforeEach(() =>
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), { provide: OpsApiClient, useValue: {} }] }),
+  );
+
+  it('picks the municipality whose limits contain the point', () => {
+    expect(cityAt(43.06, -2.5)).toBe(61);
+  });
+
+  it('falls back to a municipality closer than 2 km', () => {
+    expect(cityAt(43.295, -2.17)).toBe(3);
+  });
+
+  it('picks none when every municipality is farther than 2 km', () => {
+    expect(cityAt(43.31, -1.98)).toBeUndefined();
   });
 });

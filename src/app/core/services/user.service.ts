@@ -26,7 +26,6 @@ export interface UserData {
   nif: string;
   phone: string;
   address: UserAddress;
-  preferredContractId?: number;
 }
 
 export interface UserMutationResult {
@@ -155,41 +154,6 @@ export class UserService {
     return result;
   }
 
-  async updatePreferredContract(contractId: number): Promise<UserMutationResult> {
-    const generation = this.generation;
-    const token = this.session.token();
-    if (!Number.isFinite(contractId) || contractId <= 0) return { success: false, source: 'error' };
-    if (!this.remoteProfile) {
-      await this.load();
-      if (generation !== this.generation) return { success: false, source: 'error' };
-      if (!this.remoteProfile) return { success: false, source: 'error' };
-    }
-    const result = await this.remoteUpdate(this.state(), contractId);
-    if (generation !== this.generation) return { success: false, source: 'error' };
-    if (!result.success) return result;
-    const revision = ++this.loadRevision;
-    try {
-      const profile = await this.api.get<UserApiPayload>(OPS_ENDPOINTS.user.query, { token });
-      if (generation !== this.generation || revision !== this.loadRevision) return { success: false, source: 'error' };
-      if (!profile || typeof profile !== 'object') {
-        throw new OpsApiError('invalid-response', OPS_ENDPOINTS.user.query, 'OPS no devolvió el perfil actualizado.');
-      }
-      this.remoteProfile = profile;
-      this.state.set(this.fromApi(profile, this.state()));
-      if (Number(profile.contractId) !== contractId) {
-        throw new OpsApiError('invalid-response', OPS_ENDPOINTS.user.update, 'OPS no confirmó el municipio solicitado.');
-      }
-      return { success: true, source: 'remote' };
-    } catch (error) {
-      if (generation !== this.generation || revision !== this.loadRevision) return { success: false, source: 'error' };
-      this.sourceState.set('error');
-      this.errorState.set(
-        error instanceof OpsApiError ? error : new OpsApiError('invalid-response', OPS_ENDPOINTS.user.query, String(error)),
-      );
-      return { success: false, source: 'error' };
-    }
-  }
-
   updateLocal(changes: Partial<UserData>): void {
     this.loadRevision++;
     const current = this.state();
@@ -200,7 +164,7 @@ export class UserService {
     });
   }
 
-  private async remoteUpdate(user: UserData, contractId?: number): Promise<UserMutationResult> {
+  private async remoteUpdate(user: UserData): Promise<UserMutationResult> {
     const generation = this.generation;
     const token = this.session.token();
     if (!token) {
@@ -210,7 +174,7 @@ export class UserService {
 
     this.loadRevision++;
     try {
-      await this.api.post<string>(OPS_ENDPOINTS.user.update, this.toApiBody(user, contractId), { token });
+      await this.api.post<string>(OPS_ENDPOINTS.user.update, this.toApiBody(user), { token });
       if (generation !== this.generation) return { success: false, source: 'error' };
       this.loadRevision++;
       this.sourceState.set('remote');
@@ -248,18 +212,17 @@ export class UserService {
         postalCode: readString(value.addressPostalCode),
         country: readString(value.addressCountry) || base.address.country,
       },
-      preferredContractId: Number.isFinite(Number(value.contractId)) ? Number(value.contractId) : base.preferredContractId,
     };
   }
 
-  private toApiBody(user: UserData, contractId?: number): Record<string, unknown> {
+  private toApiBody(user: UserData): Record<string, unknown> {
     const profile = this.remoteProfile ?? {};
     return {
       ...profile,
       cloudToken: readString(profile.cloudToken),
       version: readString(profile.version) || OPS_APP_VERSION,
       operatingSystem: OPS_OPERATING_SYSTEM,
-      contractId: contractId ?? (Number(profile.contractId ?? user.preferredContractId) || 0),
+      contractId: Number(profile.contractId) || 0,
       userName: readString(profile.userName) || user.email,
       names: user.name,
       firstSurname: user.surname,

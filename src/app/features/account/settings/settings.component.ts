@@ -1,26 +1,13 @@
-import { PreferredCityService } from '../../../core/services/preferred-city.service';
-import { CityListComponent } from '../../../shared/components/city-list/city-list.component';
-import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
 import { Component, inject, signal } from '@angular/core';
 import { DetailPanelHeaderComponent } from '../../../layout/detail-panel-header/detail-panel-header.component';
 import { LocationSettingsService, type LocationPermissionState } from '../../../core/services/location-settings.service';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
-import { LoaderComponent } from '../../../shared/components/loader/loader.component';
-import { CitiesService } from '../../../core/services/cities.service';
-import { UserService } from '../../../core/services/user.service';
-import type { Municipio } from '../../../shared/models/municipio';
-
-interface LocationMessage {
-  key: string;
-  params?: Record<string, string | number>;
-}
 
 @Component({
   selector: 'app-account-settings',
-  imports: [CityListComponent, OpsErrorModalComponent, AppIconComponent, TranslatePipe, DetailPanelHeaderComponent, LoaderComponent],
+  imports: [AppIconComponent, TranslatePipe, DetailPanelHeaderComponent],
   template: `
-    <app-loader [visible]="savingCity()" [message]="'common.loading' | translate" />
     <div class="page account-static-page settings-page">
       <app-detail-panel-header [title]="'account.settings.title' | translate" backRoute="/app/account" />
 
@@ -35,12 +22,6 @@ interface LocationMessage {
           }}</span>
         </div>
         <p class="section-copy">{{ 'account.settings.location.description' | translate }}</p>
-        @if (locationService.settings().preferredCityName) {
-          <div class="preference-row">
-            <span>{{ 'account.settings.location.preferredCity' | translate }}</span
-            ><strong>{{ locationService.settings().preferredCityName }}</strong>
-          </div>
-        }
         <div class="location-actions">
           @if (locationService.settings().permissionState !== 'granted') {
             <button type="button" class="btn btn-primary btn-sm" (click)="requestLocation()">
@@ -55,82 +36,18 @@ interface LocationMessage {
                 (change)="locationService.toggleUseCurrentLocation($any($event.target).checked)" /><span class="switch"></span
             ></label>
           }
-          <button type="button" class="btn btn-secondary btn-sm" (click)="openCityPicker()">
-            {{
-              (locationService.settings().preferredCityId ? 'account.settings.location.changeCity' : 'account.settings.location.chooseCity')
-                | translate
-            }}
-          </button>
         </div>
-        @if (!showCityPicker() && locationMessage(); as msg) {
-          @if (!requestError() || msg.key === 'account.settings.location.citySyncPending') {
-            <p class="inline-message">{{ msg.key | translate: msg.params }}</p>
-          }
+        @if (locationMessage(); as key) {
+          <p class="inline-message">{{ key | translate }}</p>
         }
       </section>
-
-      @if (showCityPicker()) {
-        <div class="modal-overlay" (click)="closeCityPicker()">
-          <div class="modal city-picker-modal" (click)="$event.stopPropagation()">
-            <h3>{{ 'account.settings.location.cityPickerTitle' | translate }}</h3>
-            <p>{{ 'account.settings.location.cityPickerDesc' | translate }}</p>
-            <app-city-list class="city-list" [cities]="municipios()" [(selected)]="selectedCity" [disabled]="savingCity()" />
-            @if (!requestError() && locationMessage(); as msg) {
-              <p class="inline-message" role="status">{{ msg.key | translate: msg.params }}</p>
-            }
-            <button type="button" class="btn btn-primary btn-block" [disabled]="!selectedCity() || savingCity()" (click)="saveCity()">
-              {{ 'common.save' | translate }}
-            </button>
-            <button type="button" class="btn btn-ghost btn-block" [disabled]="savingCity()" (click)="closeCityPicker()">
-              {{ 'common.cancel' | translate }}
-            </button>
-          </div>
-        </div>
-      }
     </div>
-    @if (!savingCity() && requestError(); as error) {
-      <app-ops-error-modal
-        [error]="error"
-        [fallbackKey]="
-          locationMessage()?.key === 'account.settings.location.citySyncPending'
-            ? 'errors.server'
-            : (locationMessage()?.key ?? 'errors.server')
-        "
-      />
-    }
   `,
   styleUrl: './settings.component.css',
 })
 export class AccountSettingsComponent {
-  readonly requestError = signal<unknown>(null);
   readonly locationService = inject(LocationSettingsService);
-  private readonly preferredCity = inject(PreferredCityService);
-  private readonly citiesService = inject(CitiesService);
-  readonly userService = inject(UserService);
-  readonly municipios = signal<Municipio[]>([]);
-  readonly showCityPicker = signal(false);
-  readonly savingCity = signal(false);
-  readonly selectedCity = signal<Municipio | null>(null);
-  readonly locationMessage = signal<LocationMessage | null>(null);
-
-  constructor() {
-    void this.citiesService
-      .getCities()
-      .then((result) => {
-        const cities = this.citiesService.selectableCities(result.data);
-        this.municipios.set(cities);
-        const remoteContractId = this.userService.user().preferredContractId;
-        const remoteCity = cities.find((city) => city.contractId === remoteContractId);
-        if (remoteCity && !this.locationService.settings().preferredCitySyncPending) {
-          this.locationService.setPreferredCity(remoteCity.id, remoteCity.nombre, remoteCity.contractId);
-        }
-      })
-      .catch((error) => {
-        this.requestError.set(error);
-        this.municipios.set([]);
-        this.locationMessage.set({ key: 'parking.cities.loadError' });
-      });
-  }
+  readonly locationMessage = signal('');
 
   permissionLabelKey(): string {
     const map: Record<LocationPermissionState, string> = {
@@ -142,52 +59,15 @@ export class AccountSettingsComponent {
     };
     return map[this.locationService.settings().permissionState];
   }
-  openCityPicker(): void {
-    this.selectedCity.set(this.municipios().find((city) => city.id === this.locationService.settings().preferredCityId) ?? null);
-    this.requestError.set(null);
-    this.locationMessage.set(null);
-    this.showCityPicker.set(true);
-  }
-
-  closeCityPicker(): void {
-    if (!this.savingCity()) this.showCityPicker.set(false);
-  }
-
-  async saveCity(): Promise<void> {
-    const city = this.selectedCity();
-    if (city) await this.selectCity(city.id, city.nombre);
-  }
   async requestLocation(): Promise<void> {
-    this.requestError.set(null);
-    this.locationMessage.set(null);
+    this.locationMessage.set('');
     const result = await this.locationService.requestCurrentLocation();
-    this.locationMessage.set({
-      key: result.ok
+    this.locationMessage.set(
+      result.ok
         ? 'account.settings.location.enabledMessage'
         : result.status === 'denied'
           ? 'account.settings.location.blockedMessage'
           : 'account.settings.location.failedMessage',
-    });
-  }
-  async selectCity(id: string, name: string): Promise<void> {
-    if (this.savingCity()) return;
-    this.requestError.set(null);
-    this.savingCity.set(true);
-    try {
-      const { syncError } = await this.preferredCity.save(id, name);
-      this.requestError.set(syncError);
-      this.showCityPicker.set(false);
-      this.locationMessage.set({
-        key: this.locationService.settings().preferredCitySyncPending
-          ? 'account.settings.location.citySyncPending'
-          : 'account.settings.location.citySavedMessage',
-        params: { city: name },
-      });
-    } catch (error) {
-      this.requestError.set(error);
-      this.locationMessage.set({ key: 'account.settings.location.citySaveError' });
-    } finally {
-      this.savingCity.set(false);
-    }
+    );
   }
 }

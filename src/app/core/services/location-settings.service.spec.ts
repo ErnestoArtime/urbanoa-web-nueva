@@ -5,67 +5,31 @@ describe('LocationSettingsService', () => {
     localStorage.clear();
   });
 
-  it('is configured when a preferred city is saved', () => {
+  it('is configured once the location permission is granted', () => {
     const service = new LocationSettingsService();
+    expect(service.isConfigured()).toBeFalse();
 
-    service.setPreferredCity('donostia', 'Donostia');
+    service.recordCurrentPosition(43, -2);
 
     expect(service.isConfigured()).toBeTrue();
-    expect(service.settings().preferredCityName).toBe('Donostia');
-    expect(service.settings().useCurrentLocation).toBeFalse();
-  });
-
-  it('persists pending synchronization per account and ignores stale confirmations', () => {
-    const service = new LocationSettingsService();
-    service.setUserScope('user-a');
-    service.setPreferredCity('zarautz', 'Zarautz', 3, true);
-    const saved = service.settings();
-    service.setUserScope('user-b');
-    service.confirmPreferredCitySync(saved);
-    expect(service.settings().preferredCityId).toBeUndefined();
-    service.setUserScope('user-a');
-    expect(service.settings().preferredCitySyncPending).toBeTrue();
-    service.confirmPreferredCitySync(service.settings());
-    expect(service.settings().preferredCitySyncPending).toBeFalse();
   });
 
   it('does not inherit the previous stored authentication identity before login', () => {
     localStorage.setItem('urbanoa.auth.session', JSON.stringify({ user: { id: 'previous-user' } }));
-    localStorage.setItem('urbanoa.location-settings.previous-user', JSON.stringify({ preferredCityId: 'private-city' }));
-    expect(new LocationSettingsService().settings().preferredCityId).toBeUndefined();
+    localStorage.setItem('urbanoa.location-settings.previous-user', JSON.stringify({ useCurrentLocation: true }));
+    expect(new LocationSettingsService().settings().useCurrentLocation).toBeFalse();
   });
 
-  it('disables current location without clearing preferred city', () => {
-    const service = new LocationSettingsService();
-
-    service.setPreferredCity('donostia', 'Donostia');
-    service.toggleUseCurrentLocation(true);
-    service.disableCurrentLocation();
-
-    expect(service.settings().useCurrentLocation).toBeFalse();
-    expect(service.isConfigured()).toBeTrue();
-  });
-
-  it('isolates the preferred city per authenticated user', () => {
+  it('isolates the location settings per authenticated user', () => {
     const service = new LocationSettingsService();
 
     service.setUserScope('user-a');
-    service.setPreferredCity('donostia', 'Donostia', 1);
+    service.recordCurrentPosition(43, -2);
     service.setUserScope('user-b');
-
-    expect(service.settings().preferredCityId).toBeUndefined();
-    service.setPreferredCity('zarautz', 'Zarautz', 3);
+    expect(service.settings().lastLatitude).toBeUndefined();
     service.setUserScope('user-a');
 
-    expect(service.settings()).toEqual(jasmine.objectContaining({ preferredCityId: 'donostia', preferredContractId: 1 }));
-  });
-
-  it('never assigns unowned legacy municipality settings to a newly signed-in account', () => {
-    localStorage.setItem('urbanoa.location-settings', JSON.stringify({ preferredCityId: 'old-city', preferredContractId: 3 }));
-    const service = new LocationSettingsService();
-    service.setUserScope('u2');
-    expect(service.settings().preferredCityId).toBeUndefined();
-    expect(localStorage.getItem('urbanoa.location-settings.u2')).toBeNull();
+    expect(service.settings().lastLatitude).toBe(43);
   });
 
   it('discards a geolocation result requested by the previous user', async () => {
@@ -81,5 +45,19 @@ describe('LocationSettingsService', () => {
     expect((await old).ok).toBeFalse();
     expect(service.settings().lastLatitude).toBeUndefined();
     expect(service.settings().useCurrentLocation).toBeFalse();
+  });
+
+  it('forgets the municipality being browsed on another account or after a reset', () => {
+    const service = new LocationSettingsService();
+    service.setUserScope('browse-user');
+
+    service.browseContract(1);
+    expect(service.browsedContractId()).toBe(1);
+    service.setUserScope('other-user');
+    expect(service.browsedContractId()).toBeUndefined();
+
+    service.browseContract(1);
+    service.reset();
+    expect(service.browsedContractId()).toBeUndefined();
   });
 });

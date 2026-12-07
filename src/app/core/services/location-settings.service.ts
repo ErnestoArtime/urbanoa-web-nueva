@@ -6,10 +6,6 @@ export type LocationSetupStatus = 'granted' | 'denied' | 'unsupported' | 'error'
 export interface LocationSettings {
   permissionState: LocationPermissionState;
   useCurrentLocation: boolean;
-  preferredCityId?: string;
-  preferredCityName?: string;
-  preferredContractId?: number;
-  preferredCitySyncPending?: boolean;
   lastLatitude?: number;
   lastLongitude?: number;
   lastUpdatedAt?: string;
@@ -27,15 +23,15 @@ export class LocationSettingsService {
   private readonly state = signal<LocationSettings>(this.readSettings());
 
   readonly settings = this.state.asReadonly();
-  readonly isConfigured = computed(() => {
-    const s = this.state();
-    return s.permissionState === 'granted' || !!s.preferredCityId;
-  });
+  private readonly browsed = signal<number | undefined>(undefined);
+  readonly browsedContractId = this.browsed.asReadonly();
+  readonly isConfigured = computed(() => this.state().permissionState === 'granted');
 
   setUserScope(userId?: string): void {
     const nextScope = userId?.trim() ? userId.trim().toLocaleLowerCase() : 'anonymous';
     if (nextScope === this.userScope) return;
     this.userScope = nextScope;
+    this.browsed.set(undefined);
     this.state.set(this.readSettings());
   }
 
@@ -103,20 +99,8 @@ export class LocationSettingsService {
     });
   }
 
-  setPreferredCity(cityId: string, cityName: string, contractId?: number, syncPending = false): void {
-    if (!cityId.trim() || !cityName.trim()) throw new Error('El municipio preferido es obligatorio');
-    this.patch({
-      preferredCityId: cityId,
-      preferredCityName: cityName,
-      preferredContractId: Number.isFinite(contractId) && contractId! > 0 ? contractId : undefined,
-      preferredCitySyncPending: syncPending,
-      useCurrentLocation: false,
-    });
-  }
-
-  confirmPreferredCitySync(savedSettings: LocationSettings): void {
-    // Ignore confirmations for a different account or a newer local selection.
-    if (this.state() === savedSettings) this.patch({ preferredCitySyncPending: false });
+  browseContract(contractId: number): void {
+    this.browsed.set(contractId);
   }
 
   disableCurrentLocation(): void {
@@ -136,6 +120,7 @@ export class LocationSettingsService {
   }
 
   reset(): void {
+    this.browsed.set(undefined);
     this.state.set(this.defaults());
     this.persist();
   }

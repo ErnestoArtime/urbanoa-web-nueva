@@ -2,13 +2,11 @@
   display: grid;
   gap: 0.9rem;
 }
-.section-heading h3,
-.modal h3 {
+.section-heading h3 {
   margin: 0;
   font-size: var(--text-base);
 }
-.section-copy,
-.modal p {
+.section-copy {
   margin: 0.2rem 0 0;
   color: var(--color-text-muted);
   font-size: var(--text-xs);
@@ -47,16 +45,6 @@
 .section-copy {
   margin-bottom: 0.8rem;
 }
-.preference-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.55rem 0;
-  border-top: 1px solid var(--color-border);
-  font-size: var(--text-xs);
-}
-.preference-row span {
-  color: var(--color-text-muted);
-}
 .location-actions {
   display: flex;
   align-items: center;
@@ -78,35 +66,4 @@
   margin-top: 0.6rem;
   color: var(--color-primary);
   font-size: var(--text-xs);
-}
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: grid;
-  place-items: center;
-  padding: 1rem;
-  background: var(--color-modal-overlay-surface);
-  backdrop-filter: blur(3px);
-}
-.modal {
-  display: flex;
-  flex-direction: column;
-  max-height: calc(100dvh - 2rem);
-  width: min(100%, 390px);
-  padding: 1.4rem;
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow: 0 20px 60px var(--color-payment-wallet-card-shadow);
-}
-.modal p {
-  margin-bottom: 1rem;
-}
-.city-list {
-  min-height: 0;
-  display: grid;
-  gap: 0.35rem;
-  max-height: 300px;
-  margin: 0.8rem 0;
-  overflow: auto;
 }

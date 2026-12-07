@@ -1,7 +1,7 @@
 import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { LocationSettingsService } from '../../../core/services/location-settings.service';
 import { ParkingFlowStore } from '../parking-flow.store';
@@ -27,9 +27,9 @@ const EMPTY_CITY: ParkingMunicipio = {
 
 @Component({
   selector: 'app-parking-cities',
-  imports: [OpsErrorModalComponent, AppIconComponent, RouterLink, TranslatePipe, LoaderComponent],
+  imports: [OpsErrorModalComponent, AppIconComponent, TranslatePipe, LoaderComponent],
   template: `
-    <div class="page has-sticky-actions">
+    <div class="page">
       <app-loader
         [visible]="dataSource() === 'loading'"
         [message]="'parking.cities.loading' | translate"
@@ -47,15 +47,23 @@ const EMPTY_CITY: ParkingMunicipio = {
           <button type="button" class="btn btn-secondary btn-sm" (click)="loadCities(true)">{{ 'common.retry' | translate }}</button>
         </div>
       }
-      <label class="municipio-search">
-        <app-icon name="searchBlack24" [size]="20" [stroke]="false" />
-        <input
-          type="search"
-          [placeholder]="'parking.cities.searchPlaceholder' | translate"
-          [value]="search()"
-          (input)="updateSearch($event)"
-        />
-      </label>
+      <div class="municipio-toolbar">
+        <label class="municipio-search">
+          <app-icon name="searchBlack24" [size]="20" [stroke]="false" />
+          <input
+            type="search"
+            [placeholder]="'parking.cities.searchPlaceholder' | translate"
+            [value]="search()"
+            (input)="updateSearch($event)"
+          />
+        </label>
+        @if (selected().id) {
+          <p class="municipio-selected" aria-live="polite">
+            <span>{{ 'parking.cities.selected' | translate }}</span>
+            <strong>{{ selected().nombre }}</strong>
+          </p>
+        }
+      </div>
       <div class="municipios-layout mt-2">
         <div class="municipios-panel">
           <div class="municipios-grid">
@@ -82,37 +90,6 @@ const EMPTY_CITY: ParkingMunicipio = {
             }
           </div>
         </div>
-        <aside class="municipio-detail">
-          <span class="detail-kicker">{{ 'parking.cities.selected' | translate }}</span>
-          <h2>{{ selected().nombre }}</h2>
-          <div class="sticky-actions">
-            <a
-              routerLink="/app/parking"
-              [queryParams]="{
-                city: selected().id,
-                cityId: selected().contractId,
-                cityName: selected().nombre,
-                vehicleId: vehicleId,
-                plate: vehiclePlate,
-              }"
-              class="btn btn-primary btn-block"
-              >{{ 'parking.cities.viewMap' | translate }}</a
-            >
-            <a
-              routerLink="/app/parking/streets"
-              [queryParams]="{
-                municipio: selected().id,
-                city: selected().id,
-                cityId: selected().contractId,
-                cityName: selected().nombre,
-                vehicleId: vehicleId,
-                plate: vehiclePlate,
-              }"
-              class="btn btn-secondary btn-block"
-              >{{ 'parking.cities.viewStreets' | translate }}</a
-            >
-          </div>
-        </aside>
       </div>
     </div>
   `,
@@ -125,6 +102,7 @@ export class ParkingCitiesComponent implements OnInit {
   private readonly citiesService = inject(CitiesService);
   readonly flowStore = inject(ParkingFlowStore);
   readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   get vehicleId(): string {
     return this.flowStore.vm().vehicleId ?? this.route.snapshot.queryParamMap.get('vehicleId') ?? '';
   }
@@ -157,7 +135,17 @@ export class ParkingCitiesComponent implements OnInit {
 
   selectCity(city: ParkingMunicipio): void {
     this.selected.set(city);
+    this.locationSettings.browseContract(city.contractId);
     this.flowStore.update({ city: city.id, cityId: String(city.contractId), cityName: city.nombre });
+    void this.router.navigate(['/app/parking'], {
+      queryParams: {
+        city: city.id,
+        cityId: city.contractId,
+        cityName: city.nombre,
+        vehicleId: this.vehicleId,
+        plate: this.vehiclePlate,
+      },
+    });
   }
 
   private currentCityMatch(): ParkingMunicipio | null {
@@ -177,15 +165,7 @@ export class ParkingCitiesComponent implements OnInit {
   private defaultCity(): ParkingMunicipio {
     const current = this.currentCityMatch();
     if (current) return current;
-    const preferredId = this.locationSettings.settings().preferredCityId;
-    const preferredContractId = this.locationSettings.settings().preferredContractId;
-    if (preferredId) {
-      const match = this.municipios().find(
-        (m) => m.contractId === preferredContractId || m.id === preferredId || String(m.contractId) === preferredId,
-      );
-      if (match) return match;
-    }
-    return this.municipios()[0] ?? EMPTY_CITY;
+    return this.municipios().find((m) => m.contractId === this.locationSettings.browsedContractId()) ?? EMPTY_CITY;
   }
 
   readonly search = signal('');

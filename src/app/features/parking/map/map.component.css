@@ -30,6 +30,13 @@
   font-size: var(--text-caption);
   line-height: var(--line-normal);
 }
+.locality-unavailable {
+  margin: 0;
+  color: var(--color-error);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
 .flow-warning {
   margin: 0.75rem 0 0;
   padding: 0.65rem 0.8rem;
@@ -138,7 +145,7 @@
   line-height: var(--line-normal);
   box-shadow: var(--shadow-sm);
 }
-@media (min-width: 900px) {
+@media (min-width: 960px) {
   .parking-map-page,
   .map-frame {
     height: calc(100dvh - 34px);
@@ -161,7 +168,7 @@
     min-height: 100%;
   }
 }
-@media (max-width: 600px) {
+@media (max-width: 959px) {
   .parking-map-page {
     display: flex;
     height: calc(100dvh - var(--bottom-nav-height) - env(safe-area-inset-bottom, 0px));
@@ -189,5 +196,22 @@
     right: 0.5rem;
     bottom: 0.5rem;
     padding: 0.35rem 0.55rem;
+  }
+}
+@media (max-width: 959px) and (max-height: 500px) and (orientation: landscape) {
+  .map-frame {
+    flex-direction: row-reverse;
+    overflow: hidden;
+  }
+}
+@media (min-width: 960px) and (max-width: 1365px) {
+  .map-frame {
+    display: flex;
+    flex-direction: row-reverse;
+  }
+  .map-canvas {
+    position: relative;
+    min-width: 0;
+    flex: 1;
   }
 }

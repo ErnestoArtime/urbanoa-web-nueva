@@ -28,7 +28,7 @@ describe('AccountCompletionService', () => {
 
     expect(completion.percent()).toBe(75);
 
-    location.setPreferredCity('donostia', 'Donostia');
+    location.recordCurrentPosition(43, -2);
 
     expect(completion.percent()).toBe(100);
   });

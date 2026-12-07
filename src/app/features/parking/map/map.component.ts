@@ -11,7 +11,6 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { ParkingFlowStore } from '../parking-flow.store';
 import { ParkingFlowQuery, readParkingFlowQuery } from '../parking-flow.model';
 import { VehicleService } from '../../../core/services/vehicle.service';
-import { UserService } from '../../../core/services/user.service';
 import { LocationSettingsService } from '../../../core/services/location-settings.service';
 import { ParkingSessionService } from '../../../core/services/parking-session.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -21,9 +20,14 @@ import { DeviceContextService } from '../../../core/services/device-context.serv
 import { CitiesService, type ParkingMunicipio } from '../../../core/services/cities.service';
 import { ParkingApiService } from '../../../core/services/parking-api.service';
 import { GoogleMapsLoaderService } from '../../../core/services/google-maps-loader.service';
+import { LocalityService } from '../../../core/services/locality.service';
 import { createGoogleMapStyle } from '../../../shared/maps/google-map-style';
 
 const USER_LOCATION_ZOOM = 17;
+const CITY_ZOOM = 15;
+const ZONES_ZOOM = 13;
+const OVERVIEW_PADDING = 48;
+const LOCALITY_DEBOUNCE_MS = 500;
 const HANDHELD_REFINE_WINDOW_MS = 15_000;
 const DESKTOP_REFINE_WINDOW_MS = 6_000;
 
@@ -72,8 +76,10 @@ interface MapParkingZone {
       <div class="map-frame">
         <div class="map-canvas">
           <div #mapContainer class="leaflet-map" [attr.aria-label]="'parking.map.ariaLabel' | translate"></div>
-          <div class="map-target" aria-hidden="true"></div>
-          @if (!mapLoading() && !mapError()) {
+          @if (!overview()) {
+            <div class="map-target" aria-hidden="true"></div>
+          }
+          @if (!mapLoading() && !mapError() && !overview()) {
             <div class="map-zone-label" [class.map-zone-label-unavailable]="!markerZone()" role="status" [attr.aria-busy]="mapMoving()">
               <app-icon class="map-zone-car" name="parkingMarkerCar" [size]="24" [appRuntimeStyle]="markerIconStyle()" />
               <span>{{ markerName() || ('parking.timeSteps.ticketUnavailable' | translate) }}</span>
@@ -88,30 +94,32 @@ interface MapParkingZone {
               ><span aria-hidden="true"><app-icon name="searchBlack24" [size]="20" [stroke]="false" /></span
               ><span
                 ><small>{{ 'parking.map.municipio' | translate }}</small
-                ><strong>{{ selected.nombre }}</strong></span
+                ><strong>{{ localityName() || selected.nombre || ('parking.map.selectCity' | translate) }}</strong></span
               ><app-icon class="search-chevron" name="chevrolenRight" [size]="20" [stroke]="false"
             /></a>
-            <div class="municipio-actions">
-              <a
-                routerLink="/app/parking/city-info"
-                [queryParams]="{
-                  city: selected.id,
-                  cityId: selected.contractId,
-                  vehicleId: selectedVehicle()?.id,
-                  plate: selectedVehicle()?.plate,
-                }"
-                class="municipio-info municipio-details"
-                [attr.aria-label]="'parking.map.municipioInfo' | translate"
-                ><app-icon name="info" [size]="21" [stroke]="false"
-              /></a>
-              <a
-                routerLink="/app/parking/streets"
-                [queryParams]="streetsQueryParams()"
-                class="municipio-info municipio-streets"
-                [attr.aria-label]="'parking.selectStreet' | translate"
-                ><app-icon name="searchBlack24" [size]="18" [stroke]="false"
-              /></a>
-            </div>
+            @if (selected.id) {
+              <div class="municipio-actions">
+                <a
+                  routerLink="/app/parking/city-info"
+                  [queryParams]="{
+                    city: selected.id,
+                    cityId: selected.contractId,
+                    vehicleId: selectedVehicle()?.id,
+                    plate: selectedVehicle()?.plate,
+                  }"
+                  class="municipio-info municipio-details"
+                  [attr.aria-label]="'parking.map.municipioInfo' | translate"
+                  ><app-icon name="info" [size]="21" [stroke]="false"
+                /></a>
+                <a
+                  routerLink="/app/parking/streets"
+                  [queryParams]="streetsQueryParams()"
+                  class="municipio-info municipio-streets"
+                  [attr.aria-label]="'parking.selectStreet' | translate"
+                  ><app-icon name="searchBlack24" [size]="18" [stroke]="false"
+                /></a>
+              </div>
+            }
           </div>
 
           <div class="vehicle-control-wrapper" [class.selector-open]="showVehicleSelector()">
@@ -155,14 +163,18 @@ interface MapParkingZone {
             }
           </div>
 
-          @if (sectorResolving()) {
-            <p class="select-hint" role="status">{{ 'parking.map.resolvingSector' | translate }}</p>
-          } @else if (!selectedZone()) {
-            <p class="select-hint">{{ 'parking.map.selectHint' | translate }}</p>
+          @if (localityName()) {
+            <p class="locality-unavailable" role="status">{{ 'parking.map.cityNotAvailable' | translate }}</p>
+          } @else {
+            @if (sectorResolving()) {
+              <p class="select-hint" role="status">{{ 'parking.map.resolvingSector' | translate }}</p>
+            } @else if (!selectedZone()) {
+              <p class="select-hint">{{ 'parking.map.selectHint' | translate }}</p>
+            }
+            <button type="button" class="btn btn-primary btn-block" [disabled]="!canStartParking()" (click)="startParking()">
+              {{ 'parking.map.parkHere' | translate }}
+            </button>
           }
-          <button type="button" class="btn btn-primary btn-block" [disabled]="!canStartParking()" (click)="startParking()">
-            {{ 'parking.map.parkHere' | translate }}
-          </button>
           @if (!hasAvailableVehicles() && !initialDataLoading()) {
             <p class="flow-warning">{{ 'parking.map.noVehiclesAvailable' | translate }}</p>
           }
@@ -184,7 +196,6 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly store = inject(ParkingFlowStore);
   private readonly vehicleService = inject(VehicleService);
-  private readonly userService = inject(UserService);
   private readonly locationSettings = inject(LocationSettingsService);
   private readonly translationService = inject(TranslationService);
   private readonly citiesService = inject(CitiesService);
@@ -192,6 +203,7 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
   private readonly googleMapsLoader = inject(GoogleMapsLoaderService);
   private readonly device = inject(DeviceContextService);
   private readonly geolocation = inject(MapGeolocationService);
+  private readonly localities = inject(LocalityService);
   private readonly query: ParkingFlowQuery = readParkingFlowQuery(this.route);
   private leafletMap?: L.Map;
   private leafletZoom?: L.Control.Zoom;
@@ -204,6 +216,15 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
   private googleLocationMarker?: google.maps.Circle;
   private destroyed = false;
   private centeredOnUser = false;
+  private cityChosen = false;
+  private cities: ParkingMunicipio[] = [];
+  private zonesVersion = 0;
+  private localityVersion = 0;
+  private localityTimer?: ReturnType<typeof setTimeout>;
+  private leafletCityMarkers?: L.LayerGroup;
+  private googleCityMarkers: google.maps.Marker[] = [];
+  readonly overview = signal(false);
+  readonly localityName = signal('');
   private readonly zones: MapParkingZone[] = [];
   readonly mapMoving = signal(false);
   private selectedPoint?: MapPoint;
@@ -311,24 +332,14 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
       if (this.destroyed) return;
       const selectableCities = this.citiesService.selectableCities(data);
       const requestedContractId = Number(this.query.cityId);
-      const preferredId = this.locationSettings.settings().preferredCityId;
-      const preferredContractId = this.locationSettings.settings().preferredContractId;
-      // A locally saved choice takes priority while OPS synchronization is pending.
-      const remotePreferredContractId = this.locationSettings.settings().preferredCitySyncPending
-        ? undefined
-        : this.userService.user().preferredContractId;
-      const selected =
+      const chosen =
         selectableCities.find((city) => city.contractId === requestedContractId) ??
         selectableCities.find((city) => city.id === this.query.city) ??
-        selectableCities.find((city) => city.contractId === remotePreferredContractId) ??
-        selectableCities.find((city) => city.contractId === preferredContractId) ??
-        selectableCities.find((city) => city.id === preferredId || String(city.contractId) === preferredId) ??
-        selectableCities[0];
-      if (!selected) throw new Error('No hay contratos de aparcamiento disponibles');
-      this.selectedState.set(selected);
-      if (remotePreferredContractId === selected.contractId) {
-        this.locationSettings.setPreferredCity(selected.id, selected.nombre, selected.contractId);
-      }
+        selectableCities.find((city) => city.contractId === this.locationSettings.browsedContractId());
+      if (!selectableCities.length) throw new Error('No hay contratos de aparcamiento disponibles');
+      this.cities = selectableCities;
+      this.cityChosen = Boolean(chosen);
+      this.selectedState.set(chosen ?? EMPTY_CITY);
       this.selectedVehicle.set(
         this.availableVehicles().find((vehicle) => vehicle.id === this.query.vehicleId || vehicle.plate === this.query.plate) ??
           preferredVehicle(this.availableVehicles()),
@@ -341,16 +352,21 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
     }
     const vehicle = this.selectedVehicle();
     if (vehicle) this.store.startNewParking(vehicle.id, vehicle.plate);
-    const center = this.cityCenter();
-    if (!center) {
+    const points = this.initialPoints();
+    if (!points.length) {
       this.mapError.set(true);
       this.mapLoading.set(false);
       return;
     }
     const googleMaps = await this.googleMapsLoader.load();
     if (this.destroyed) return;
-    if (googleMaps) this.initializeGoogleMap(googleMaps, center);
-    else this.initializeLeafletMap(center);
+    if (googleMaps) this.initializeGoogleMap(googleMaps, points);
+    else this.initializeLeafletMap(points);
+    if (!this.cityChosen) {
+      this.overview.set(true);
+      this.showCityMarkers(true);
+      this.mapLoading.set(false);
+    }
     this.resizeObserver = new ResizeObserver(() => this.scheduleMapResize());
     this.resizeObserver.observe(this.mapContainer.nativeElement);
     this.scheduleMapResize();
@@ -371,6 +387,8 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.cancelLocalityLookup();
+    this.showCityMarkers(false);
     this.sectorRequestVersion++;
     this.resizeObserver?.disconnect();
     if (this.resizeFrame !== undefined) cancelAnimationFrame(this.resizeFrame);
@@ -388,9 +406,10 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
   }
 
   private async autoLocate(): Promise<void> {
-    if (!this.device.handheld() || !this.locationSettings.settings().useCurrentLocation) return;
+    if (this.cityChosen) return;
     const permission = await this.locationSettings.refreshPermissionState();
-    if (permission === 'granted' && !this.destroyed) this.locateUser();
+    if (this.destroyed || permission === 'denied' || permission === 'unsupported') return;
+    if (permission === 'granted' || this.device.handheld()) this.locateUser();
   }
 
   private showUserLocation(fix: GeoFix): void {
@@ -437,7 +456,7 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
       this.resizeFrame = undefined;
       this.leafletMap?.invalidateSize({ animate: false });
       if (this.googleMap) google.maps.event.trigger(this.googleMap, 'resize');
-      const compact = window.matchMedia('(max-width: 600px)').matches;
+      const compact = window.matchMedia('(max-width: 959px)').matches;
       if (compact === this.compactZoom) return;
       this.compactZoom = compact;
       this.leafletZoom?.setPosition(compact ? 'bottomleft' : 'topright');
@@ -533,13 +552,20 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  private cityCenter(): L.LatLngExpression | null {
-    const coordinates = this.citiesService.coordinatesFor(this.selected);
+  private cityPoint(city: ParkingMunicipio): L.LatLngTuple | null {
+    const coordinates = this.citiesService.coordinatesFor(city);
     return coordinates ? [coordinates.latitude, coordinates.longitude] : null;
   }
 
-  private initializeLeafletMap(center: L.LatLngExpression): void {
-    this.leafletMap = L.map(this.mapContainer.nativeElement, { zoomControl: false }).setView(center, 15);
+  private initialPoints(): L.LatLngTuple[] {
+    const cities = this.cityChosen ? [this.selected] : this.cities;
+    return cities.map((city) => this.cityPoint(city)).filter((point) => point !== null);
+  }
+
+  private initializeLeafletMap(points: L.LatLngTuple[]): void {
+    this.leafletMap = L.map(this.mapContainer.nativeElement, { zoomControl: false });
+    if (this.cityChosen) this.leafletMap.setView(points[0], CITY_ZOOM);
+    else this.leafletMap.fitBounds(L.latLngBounds(points), { padding: [OVERVIEW_PADDING, OVERVIEW_PADDING], maxZoom: ZONES_ZOOM - 1 });
     this.leafletMap.on('movestart', () => this.handleMapMoveStart());
     this.leafletMap.on('dragstart', () => this.geolocation.pause());
     this.leafletZoom = L.control.zoom({ position: 'topright' }).addTo(this.leafletMap);
@@ -550,11 +576,11 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
     this.leafletMap.on('moveend', () => this.handleMapMoveEnd());
   }
 
-  private initializeGoogleMap(googleMaps: typeof google.maps, center: L.LatLngExpression): void {
-    const [lat, lng] = center as L.LatLngTuple;
+  private initializeGoogleMap(googleMaps: typeof google.maps, points: L.LatLngTuple[]): void {
+    const [lat, lng] = points[0];
     this.googleMap = new googleMaps.Map(this.mapContainer.nativeElement, {
       center: { lat, lng },
-      zoom: 15,
+      zoom: CITY_ZOOM,
       backgroundColor: readDesignToken('--color-map-base'),
       styles: createGoogleMapStyle(),
       zoomControl: true,
@@ -568,7 +594,16 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
       this.handleMapMoveStart();
     });
     this.googleMap.addListener('center_changed', () => this.handleMapMoveStart());
+    if (!this.cityChosen) {
+      const bounds = new googleMaps.LatLngBounds();
+      points.forEach(([pointLat, pointLng]) => bounds.extend({ lat: pointLat, lng: pointLng }));
+      this.googleMap.fitBounds(bounds, OVERVIEW_PADDING);
+    }
     this.googleMap.addListener('idle', () => this.handleMapMoveEnd());
+  }
+
+  private mapZoom(): number | undefined {
+    return this.leafletMap?.getZoom() ?? this.googleMap?.getZoom();
   }
 
   private mapCenter(): MapPoint | null {
@@ -581,6 +616,7 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
   private handleMapMoveStart(): void {
     if (this.mapMoving()) return;
     this.mapMoving.set(true);
+    this.cancelLocalityLookup();
     this.sectorRequestVersion++;
     this.selectedPoint = undefined;
     const zone = this.selectedZone();
@@ -592,13 +628,143 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
 
   private handleMapMoveEnd(): void {
     this.mapMoving.set(false);
+    this.followCityAtMapCenter();
     this.selectZoneAtMapCenter();
+  }
+
+  private showCityMarkers(visible: boolean): void {
+    if (!visible) {
+      this.leafletCityMarkers?.remove();
+      this.leafletCityMarkers = undefined;
+      this.googleCityMarkers.forEach((marker) => marker.setMap(null));
+      this.googleCityMarkers = [];
+      return;
+    }
+    if (this.leafletCityMarkers || this.googleCityMarkers.length) return;
+    const color = () => readDesignToken('--color-primary');
+    const markers: L.CircleMarker[] = [];
+    for (const city of this.cities) {
+      const point = this.cityPoint(city);
+      if (!point) continue;
+      if (this.leafletMap) {
+        const marker = L.circleMarker(point, {
+          radius: 11,
+          color: color(),
+          opacity: 0.6,
+          weight: 6,
+          fillColor: color(),
+          fillOpacity: 1,
+          className: 'city-marker',
+        });
+        marker.bindTooltip(city.nombre).on('click', () => this.selectCityMarker(city));
+        markers.push(marker);
+      } else if (this.googleMap) {
+        const marker = new google.maps.Marker({
+          map: this.googleMap,
+          position: { lat: point[0], lng: point[1] },
+          title: city.nombre,
+          icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 11,
+            fillColor: color(),
+            fillOpacity: 1,
+            strokeColor: color(),
+            strokeOpacity: 0.6,
+            strokeWeight: 6,
+          },
+        });
+        marker.addListener('click', () => this.selectCityMarker(city));
+        this.googleCityMarkers.push(marker);
+      }
+    }
+    if (this.leafletMap) this.leafletCityMarkers = L.layerGroup(markers).addTo(this.leafletMap);
+  }
+
+  private selectCityMarker(city: ParkingMunicipio): void {
+    const point = this.cityPoint(city);
+    if (!point) return;
+    this.geolocation.pause();
+    this.locationSettings.browseContract(city.contractId);
+    this.showCity(city);
+    if (this.leafletMap) this.leafletMap.setView(point, CITY_ZOOM);
+    else {
+      this.googleMap?.setCenter({ lat: point[0], lng: point[1] });
+      this.googleMap?.setZoom(CITY_ZOOM);
+    }
+  }
+
+  private followCityAtMapCenter(): void {
+    const center = this.cities.length ? this.mapCenter() : null;
+    if (!center) return;
+    const overview = (this.mapZoom() ?? ZONES_ZOOM) < ZONES_ZOOM;
+    this.overview.set(overview);
+    this.showCityMarkers(overview);
+    if (overview) {
+      this.leaveCity();
+      return;
+    }
+    const city = this.citiesService.cityAt(center, this.cities);
+    if (city) {
+      this.showCity(city);
+      return;
+    }
+    this.leaveCity();
+    this.localityTimer = setTimeout(() => void this.lookUpLocality(center), LOCALITY_DEBOUNCE_MS);
+  }
+
+  private showCity(city: ParkingMunicipio): void {
+    this.localityName.set('');
+    if (city.contractId === this.selected.contractId) return;
+    this.clearZones();
+    this.selectedState.set(city);
+    if (this.locationSettings.browsedContractId() !== undefined) this.locationSettings.browseContract(city.contractId);
+    void this.loadRealZones();
+  }
+
+  private leaveCity(): void {
+    this.localityName.set('');
+    if (!this.selected.id) return;
+    this.zonesVersion++;
+    this.clearZones();
+    this.selectedState.set(EMPTY_CITY);
+    this.mapLoading.set(false);
+  }
+
+  private cancelLocalityLookup(): void {
+    this.localityVersion++;
+    clearTimeout(this.localityTimer);
+  }
+
+  private async lookUpLocality(center: MapPoint): Promise<void> {
+    const version = ++this.localityVersion;
+    const language = this.translationService.currentLang$();
+    const name = await this.localities.nameAt(center, language === 'uk' ? 'en' : language);
+    if (!name || version !== this.localityVersion || this.destroyed) return;
+    const city = this.cities.find((item) => item.nombre.toLocaleLowerCase() === name.toLocaleLowerCase());
+    if (city) this.showCity(city);
+    else this.localityName.set(name);
+  }
+
+  private clearZones(): void {
+    this.selectedZone.set(null);
+    this.markerZone.set(null);
+    this.selectedPoint = undefined;
+    this.zoneLayer?.remove();
+    this.zoneLayer = undefined;
+    for (const zone of this.zones) {
+      if (!zone.googleLayer) continue;
+      google.maps.event.clearInstanceListeners(zone.googleLayer);
+      zone.googleLayer.setMap(null);
+    }
+    this.zones.length = 0;
   }
 
   private async loadRealZones(): Promise<void> {
     if (!(this.selected.contractId > 0)) return;
+    const version = ++this.zonesVersion;
     try {
       const response = await this.parkingApi.mapStretches(this.selected.contractId);
+      if (version !== this.zonesVersion) return;
       if (!response.data?.trim()) throw new Error('QueryMapStretchesAPI no devolvió KML');
       const xml = new DOMParser().parseFromString(response.data, 'application/xml');
       const leafletLayers: L.Polygon[] = [];
@@ -680,10 +846,11 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
         this.selectZoneAtMapCenter();
       }
     } catch (error) {
+      if (version !== this.zonesVersion) return;
       this.mapResponseError.set(error);
       this.mapError.set(true);
     } finally {
-      this.mapLoading.set(false);
+      if (version === this.zonesVersion) this.mapLoading.set(false);
     }
   }
 

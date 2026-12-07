@@ -49,9 +49,9 @@ describe('Web consistency regressions', () => {
     expect(firstWindow.ensureActive()).toBeTrue();
     const settings = TestBed.inject(LocationSettingsService);
     settings.setUserScope(firstIdentity);
-    settings.setPreferredCity('durango', 'Durango', 23);
+    settings.recordCurrentPosition(43, -2);
     settings.setUserScope(secondIdentity);
-    expect(settings.settings().preferredCityId).toBeUndefined();
+    expect(settings.settings().lastLatitude).toBeUndefined();
   });
 
   it('keeps a successfully saved profile when an older read finishes afterwards', async () => {

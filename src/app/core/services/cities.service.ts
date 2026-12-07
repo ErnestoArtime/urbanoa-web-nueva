@@ -3,6 +3,9 @@ import type { Municipio } from '../../shared/models/municipio';
 import { OpsApiClient } from '../api/ops-api-client.service';
 import { DataResult } from '../api/ops-api.types';
 import { OPS_ENDPOINTS } from '../api/ops-endpoints';
+import { distanceMeters, GeoPoint } from '../utils/distance';
+
+const NEARBY_CITY_METERS = 2_000;
 
 interface ContractApiItem {
   contractId: number;
@@ -15,6 +18,7 @@ interface ContractApiItem {
   latitude: number;
   phone: string;
   radius: string;
+  bounds?: string | null;
 }
 
 interface ContractsApiValue {
@@ -35,7 +39,15 @@ export interface ParkingZoneSummary {
   name: string;
 }
 
+export interface CityBounds {
+  south: number;
+  north: number;
+  west: number;
+  east: number;
+}
+
 export interface ParkingMunicipio extends Municipio {
+  bounds?: CityBounds;
   contractId: number;
   description1: string;
   address: string;
@@ -141,6 +153,19 @@ export class CitiesService {
     return cities.filter((city) => city.contractId > 0 && city.zones.length > 0);
   }
 
+  cityAt(point: GeoPoint, cities: readonly ParkingMunicipio[]): ParkingMunicipio | undefined {
+    const containing = cities.find(
+      ({ bounds }) =>
+        bounds && point.lat >= bounds.south && point.lat <= bounds.north && point.lng >= bounds.west && point.lng <= bounds.east,
+    );
+    if (containing) return containing;
+    const [nearest] = cities
+      .filter((city) => this.validCoordinates(city.latitude, city.longitude))
+      .map((city) => ({ city, distance: distanceMeters(point, { lat: city.latitude, lng: city.longitude }) }))
+      .sort((left, right) => left.distance - right.distance);
+    return nearest && nearest.distance <= NEARBY_CITY_METERS ? nearest.city : undefined;
+  }
+
   coordinatesFor(input: CityCoordinatesInput): { latitude: number; longitude: number } | null {
     if (this.validCoordinates(input.latitude, input.longitude)) {
       return { latitude: input.latitude!, longitude: input.longitude! };
@@ -175,7 +200,24 @@ export class CitiesService {
       latitude: item.latitude ?? 0,
       phone: item.phone ?? '',
       radius: item.radius ?? '',
+      bounds: this.parseBounds(item.bounds),
       zones: [],
+    };
+  }
+
+  private parseBounds(value?: string | null): CityBounds | undefined {
+    const points = (value ?? '')
+      .split(';')
+      .map((point) => point.split(',').map(Number))
+      .filter(([lat, lng]) => this.validCoordinates(lat, lng));
+    if (points.length < 2) return undefined;
+    const latitudes = points.map(([lat]) => lat);
+    const longitudes = points.map(([, lng]) => lng);
+    return {
+      south: Math.min(...latitudes),
+      north: Math.max(...latitudes),
+      west: Math.min(...longitudes),
+      east: Math.max(...longitudes),
     };
   }
 

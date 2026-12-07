@@ -11,4 +11,5 @@ export const environment = {
   storeUrl: 'https://play.google.com/store/apps/details?id=com.gerteksa.r.c.mugipark',
   // Leave empty to keep the current Leaflet/OpenStreetMap fallback.
   googleMapsApiKey: '',
+  reverseGeocodeUrl: 'https://nominatim.openstreetmap.org/reverse',
 };

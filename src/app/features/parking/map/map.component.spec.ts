@@ -3,11 +3,11 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { CitiesService, ParkingMunicipio } from '../../../core/services/cities.service';
 import { GoogleMapsLoaderService } from '../../../core/services/google-maps-loader.service';
+import { LocalityService } from '../../../core/services/locality.service';
 import { LocationSettingsService } from '../../../core/services/location-settings.service';
 import { ParkingApiService } from '../../../core/services/parking-api.service';
 import { ParkingSessionService } from '../../../core/services/parking-session.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { UserService } from '../../../core/services/user.service';
 import { VehicleService } from '../../../core/services/vehicle.service';
 import { ParkingFlowStore } from '../parking-flow.store';
 import { MapGeolocationService } from './map-geolocation.service';
@@ -47,9 +47,11 @@ describe('ParkingMapComponent', () => {
         { provide: VehicleService, useValue: { vehicles: signal([]), source: signal<'idle' | 'remote'>('idle') } },
         {
           provide: LocationSettingsService,
-          useValue: { settings: signal({ preferredCityId: '' }), setPreferredCity: jasmine.createSpy() },
+          useValue: {
+            settings: signal({}),
+            browsedContractId: () => undefined,
+          },
         },
-        { provide: UserService, useValue: { user: signal({ preferredContractId: undefined }) } },
         { provide: TranslationService, useValue: { currentLang$: () => 'eu', translateLabel: (value?: string) => value ?? '' } },
         { provide: CitiesService, useValue: {} },
         { provide: GoogleMapsLoaderService, useValue: {} },
@@ -110,9 +112,11 @@ describe('ParkingMapComponent', () => {
         { provide: VehicleService, useValue: { vehicles: signal([]), source: vehicleSource } },
         {
           provide: LocationSettingsService,
-          useValue: { settings: signal({ preferredCityId: '' }), setPreferredCity: jasmine.createSpy() },
+          useValue: {
+            settings: signal({}),
+            browsedContractId: () => undefined,
+          },
         },
-        { provide: UserService, useValue: { user: signal({ preferredContractId: undefined }) } },
         { provide: TranslationService, useValue: { translateLabel: (value?: string) => value ?? '' } },
         { provide: CitiesService, useValue: {} },
         { provide: GoogleMapsLoaderService, useValue: {} },
@@ -151,9 +155,11 @@ describe('ParkingMapComponent', () => {
         { provide: VehicleService, useValue: { vehicles: signal([]), source: signal<'idle' | 'remote'>('remote') } },
         {
           provide: LocationSettingsService,
-          useValue: { settings: signal({ preferredCityId: '' }), setPreferredCity: jasmine.createSpy() },
+          useValue: {
+            settings: signal({}),
+            browsedContractId: () => undefined,
+          },
         },
-        { provide: UserService, useValue: { user: signal({ preferredContractId: undefined }) } },
         { provide: TranslationService, useValue: { currentLang$: language, translateLabel: (value?: string) => value ?? '' } },
         { provide: CitiesService, useValue: {} },
         { provide: GoogleMapsLoaderService, useValue: {} },
@@ -235,5 +241,83 @@ describe('ParkingMapComponent', () => {
     await pendingRequest;
 
     expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows the municipality under the map center, as the APK does', () => {
+    const arrasate = { id: 'arrasate', contractId: 61, nombre: 'Arrasate' } as ParkingMunicipio;
+    const zarautz = { id: 'zarautz', contractId: 3, nombre: 'Zarautz' } as ParkingMunicipio;
+    const mapStretches = jasmine.createSpy('mapStretches').and.returnValue(new Promise(() => undefined));
+    const cityAt = jasmine.createSpy('cityAt').and.returnValues(zarautz, undefined);
+    const browseContract = jasmine.createSpy('browseContract');
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        ParkingFlowStore,
+        MapGeolocationService,
+        { provide: ParkingApiService, useValue: { mapStretches } },
+        { provide: VehicleService, useValue: { vehicles: signal([]), source: signal<'idle' | 'remote'>('remote') } },
+        { provide: LocationSettingsService, useValue: { settings: signal({}), browsedContractId: () => 61, browseContract } },
+        { provide: TranslationService, useValue: { currentLang$: () => 'es', translateLabel: (value?: string) => value ?? '' } },
+        { provide: CitiesService, useValue: { cityAt } },
+        { provide: GoogleMapsLoaderService, useValue: {} },
+        { provide: ParkingSessionService, useValue: { isVehicleParked: () => false } },
+        { provide: Router, useValue: {} },
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({}) } } },
+      ],
+    });
+    const component = TestBed.runInInjectionContext(() => new ParkingMapComponent()) as unknown as TestedParkingMap & {
+      cities: ParkingMunicipio[];
+    };
+    component.cities = [arrasate, zarautz];
+    component.selectedState.set(arrasate);
+    component.mapCenter = () => ({ lat: 43.28, lng: -2.16 });
+
+    component.handleMapMoveEnd();
+
+    expect(component.selected.nombre).toBe('Zarautz');
+    expect(mapStretches).toHaveBeenCalledOnceWith(3);
+    expect(browseContract).toHaveBeenCalledOnceWith(3);
+  });
+
+  it('names the town and offers no parking away from every municipality, as the APK does', async () => {
+    const zarautz = { id: 'zarautz', contractId: 3, nombre: 'Zarautz' } as ParkingMunicipio;
+    const nameAt = jasmine.createSpy('nameAt').and.resolveTo('Eibar');
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        ParkingFlowStore,
+        MapGeolocationService,
+        { provide: ParkingApiService, useValue: {} },
+        { provide: VehicleService, useValue: { vehicles: signal([]), source: signal<'idle' | 'remote'>('remote') } },
+        { provide: LocationSettingsService, useValue: { settings: signal({}) } },
+        { provide: TranslationService, useValue: { currentLang$: () => 'uk', translateLabel: (value?: string) => value ?? '' } },
+        { provide: CitiesService, useValue: { cityAt: () => undefined } },
+        { provide: LocalityService, useValue: { nameAt } },
+        { provide: GoogleMapsLoaderService, useValue: {} },
+        { provide: ParkingSessionService, useValue: { isVehicleParked: () => false } },
+        { provide: Router, useValue: {} },
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({}) } } },
+      ],
+    });
+    const component = TestBed.runInInjectionContext(() => new ParkingMapComponent()) as unknown as TestedParkingMap & {
+      cities: ParkingMunicipio[];
+      localityName: () => string;
+    };
+    component.cities = [zarautz];
+    component.selectedState.set(zarautz);
+    component.mapCenter = () => ({ lat: 43.18, lng: -2.47 });
+    jasmine.clock().install();
+
+    component.handleMapMoveEnd();
+    expect(component.selected.id).toBe('');
+    jasmine.clock().tick(500);
+    jasmine.clock().uninstall();
+    await Promise.resolve();
+
+    expect(nameAt).toHaveBeenCalledOnceWith({ lat: 43.18, lng: -2.47 }, 'en');
+    expect(component.localityName()).toBe('Eibar');
+    expect(component.canStartParking()).toBeFalse();
   });
 });

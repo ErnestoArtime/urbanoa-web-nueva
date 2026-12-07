@@ -1,18 +1,13 @@
-import { PreferredCityService } from '../../../core/services/preferred-city.service';
-import { CityListComponent } from '../../../shared/components/city-list/city-list.component';
-import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { APP_BRAND } from '../../../shared/constants/app-brand';
 import { LocationSettingsService } from '../../../core/services/location-settings.service';
-import { CitiesService } from '../../../core/services/cities.service';
-import type { Municipio } from '../../../shared/models/municipio';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 
 @Component({
   selector: 'app-onboarding-location',
-  imports: [CityListComponent, OpsErrorModalComponent, TranslatePipe, AppIconComponent],
+  imports: [TranslatePipe, AppIconComponent],
   template: `
     <div class="location-page">
       <header class="location-header">
@@ -34,69 +29,26 @@ import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
           <button type="button" class="btn btn-primary btn-block mt-2" (click)="grantPermission()">
             {{ 'onboarding.location.grant' | translate }}
           </button>
-          <button type="button" class="btn btn-secondary btn-block mt-1" (click)="openCityPicker()">
-            {{ 'onboarding.location.chooseCity' | translate }}
-          </button>
           <button type="button" class="btn btn-ghost btn-block mt-1" (click)="skip()">
             {{ 'onboarding.location.skip' | translate }}
           </button>
 
-          @if (!requestError() && message(); as msg) {
+          @if (message(); as msg) {
             <p class="location-feedback">{{ msg | translate }}</p>
           }
         </section>
       </main>
-      @if (showCityPicker()) {
-        <div class="city-picker-overlay" (click)="closeCityPicker()">
-          <div class="city-picker" (click)="$event.stopPropagation()">
-            <h3>{{ 'onboarding.location.cityPickerTitle' | translate }}</h3>
-            <p class="city-picker-desc">{{ 'onboarding.location.cityPickerDesc' | translate }}</p>
-            <app-city-list class="city-list onboarding" [cities]="municipios()" [(selected)]="selectedCity" [disabled]="savingCity()" />
-            @if (!requestError() && message()) {
-              <p class="location-feedback" role="status">{{ message() | translate }}</p>
-            }
-            <button type="button" class="btn btn-primary btn-block mt-1" [disabled]="!selectedCity() || savingCity()" (click)="saveCity()">
-              {{ 'common.save' | translate }}
-            </button>
-            <button type="button" class="btn btn-ghost btn-block mt-1" [disabled]="savingCity()" (click)="closeCityPicker()">
-              {{ 'common.cancel' | translate }}
-            </button>
-          </div>
-        </div>
-      }
     </div>
-    @if (!savingCity() && requestError(); as error) {
-      <app-ops-error-modal [error]="error" [fallbackKey]="message() || 'errors.server'" (closed)="continueAfterCityError()" />
-    }
   `,
   styleUrl: './location.component.css',
 })
 export class OnboardingLocationComponent {
-  readonly requestError = signal<unknown>(null);
   private readonly router = inject(Router);
   private readonly locationService = inject(LocationSettingsService);
-  private readonly preferredCity = inject(PreferredCityService);
-  private readonly citiesService = inject(CitiesService);
   readonly brand = APP_BRAND;
-  readonly municipios = signal<Municipio[]>([]);
-  readonly showCityPicker = signal(false);
-  readonly selectedCity = signal<Municipio | null>(null);
-  readonly savingCity = signal(false);
   readonly message = signal('');
 
-  constructor() {
-    void this.citiesService
-      .getCities()
-      .then((result) => this.municipios.set(this.citiesService.selectableCities(result.data)))
-      .catch((error) => {
-        this.requestError.set(error);
-        this.municipios.set([]);
-        this.message.set('parking.cities.loadError');
-      });
-  }
-
   async grantPermission(): Promise<void> {
-    this.requestError.set(null);
     this.message.set('');
     const ok = await this.locationService.requestCurrentLocation();
     if (ok.ok) {
@@ -107,52 +59,7 @@ export class OnboardingLocationComponent {
     }
   }
 
-  async selectCity(id: string, name: string): Promise<void> {
-    if (this.savingCity()) return;
-    this.savingCity.set(true);
-    this.requestError.set(null);
-    this.message.set('');
-    try {
-      const { syncError } = await this.preferredCity.save(id, name);
-      this.requestError.set(syncError);
-      this.showCityPicker.set(false);
-      this.message.set(
-        this.locationService.settings().preferredCitySyncPending
-          ? 'onboarding.location.citySyncPending'
-          : 'onboarding.location.citySavedRedirect',
-      );
-      if (!this.requestError()) setTimeout(() => void this.router.navigate(['/onboarding/notification']), 1000);
-    } catch (error) {
-      this.requestError.set(error);
-      this.message.set('onboarding.location.citySaveError');
-    } finally {
-      this.savingCity.set(false);
-    }
-  }
-
-  continueAfterCityError(): void {
-    if (this.message() === 'onboarding.location.citySyncPending') void this.router.navigate(['/onboarding/notification']);
-  }
-
-  openCityPicker(): void {
-    this.selectedCity.set(this.municipios().find((city) => city.id === this.locationService.settings().preferredCityId) ?? null);
-    this.requestError.set(null);
-    this.message.set('');
-    this.showCityPicker.set(true);
-  }
-
-  closeCityPicker(): void {
-    if (!this.savingCity()) this.showCityPicker.set(false);
-  }
-
-  async saveCity(): Promise<void> {
-    const city = this.selectedCity();
-    if (city) await this.selectCity(city.id, city.nombre);
-  }
-
   skip(): void {
-    this.showCityPicker.set(false);
-    this.requestError.set(null);
     this.message.set('');
     void this.router.navigate(['/app'], { replaceUrl: true });
   }

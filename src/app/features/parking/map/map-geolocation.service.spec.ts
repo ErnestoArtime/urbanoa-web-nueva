@@ -1,7 +1,8 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LocationSettingsService } from '../../../core/services/location-settings.service';
-import { distanceMeters, FOLLOW_MIN_INTERVAL_MS, MapGeolocationService } from './map-geolocation.service';
+import { distanceMeters } from '../../../core/utils/distance';
+import { FOLLOW_MIN_INTERVAL_MS, MapGeolocationService } from './map-geolocation.service';
 
 describe('MapGeolocationService', () => {
   let service: MapGeolocationService;
