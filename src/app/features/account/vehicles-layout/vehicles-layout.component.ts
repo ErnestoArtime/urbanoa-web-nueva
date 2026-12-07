@@ -124,7 +124,9 @@ const VIEWPORT_PADDING = 8;
             </div>
           } @else {
             <div class="sticky-actions">
-              <a routerLink="/app/account/vehicles/add" class="btn btn-primary btn-block">{{ 'account.addVehicle' | translate }}</a>
+              <a routerLink="/app/account/vehicles/add" [state]="{ fromVehiclesList: true }" class="btn btn-primary btn-block">{{
+                'account.addVehicle' | translate
+              }}</a>
             </div>
           }
         }

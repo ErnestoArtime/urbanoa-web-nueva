@@ -1,4 +1,5 @@
 import { ApiErrorPipe } from '../../../shared/pipes/api-error.pipe';
+import { Location } from '@angular/common';
 import { afterNextRender, Component, effect, ElementRef, inject, Injector, input, output, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
@@ -80,9 +81,10 @@ export class VehicleAddComponent {
   private readonly vehicleService = inject(VehicleService);
   private readonly operationsService = inject(OperationsService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly injector = inject(Injector);
   readonly embedded = input(false);
-  readonly enabled = input(true);
+  readonly enabled = input(true, { transform: (value: boolean | undefined) => value ?? true });
   readonly focusRequest = input(0);
   readonly done = output<void>();
   private readonly plateInput = viewChild<ElementRef<HTMLInputElement>>('plateInput');
@@ -164,6 +166,11 @@ export class VehicleAddComponent {
       this.done.emit();
       return;
     }
-    void this.router.navigate(['/app/account/vehicles']);
+    const state = this.location.getState() as { fromVehiclesList?: boolean } | null;
+    if (state?.fromVehiclesList) {
+      this.location.back();
+      return;
+    }
+    void this.router.navigate(['/app/account/vehicles'], { replaceUrl: true });
   }
 }

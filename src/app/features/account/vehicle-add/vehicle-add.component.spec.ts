@@ -1,5 +1,6 @@
+import { Location } from '@angular/common';
 import { provideZonelessChangeDetection } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { VehicleAddComponent } from './vehicle-add.component';
@@ -32,6 +33,38 @@ describe('VehicleAddComponent', () => {
         },
       ],
     });
+  });
+
+  it('stays editable when the router binds no value to its inputs', async () => {
+    const fixture = TestBed.createComponent(VehicleAddComponent);
+    fixture.componentRef.setInput('enabled', undefined);
+    await fixture.whenStable();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector<HTMLInputElement>('input.form-input')!.disabled).toBeFalse();
+    expect(host.querySelector<HTMLButtonElement>('button.btn-primary')!.disabled).toBeFalse();
+  });
+
+  it('pops the form from history when it was opened from the list', () => {
+    const fixture = TestBed.createComponent(VehicleAddComponent);
+    const location = TestBed.inject(Location);
+    spyOn(location, 'getState').and.returnValue({ fromVehiclesList: true });
+    const back = spyOn(location, 'back');
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+
+    fixture.componentInstance.goBack();
+
+    expect(back).toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('replaces the form with the list when it was opened from elsewhere', () => {
+    const fixture = TestBed.createComponent(VehicleAddComponent);
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+
+    fixture.componentInstance.goBack();
+
+    expect(navigate).toHaveBeenCalledWith(['/app/account/vehicles'], { replaceUrl: true });
   });
 
   it('requires a plate before saving', async () => {
