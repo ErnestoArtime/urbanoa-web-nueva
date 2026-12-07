@@ -51,6 +51,15 @@
   gap: 0.75rem;
   margin: 1.25rem 1rem 0;
 }
+.account-language {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+@media (min-width: 960px) {
+  .account-language {
+    display: none;
+  }
+}
 .account-avatar {
   display: grid;
   place-items: center;

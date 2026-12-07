@@ -46,7 +46,13 @@ describe('Home navigation to actual feature routes', () => {
         },
         {
           provide: TranslationService,
-          useValue: { translate: (key: string) => key, translateLabel: (value: string) => value, currentLang$: () => 'es' },
+          useValue: {
+            translate: (key: string) => key,
+            translateLabel: (value: string) => value,
+            currentLang$: () => 'es',
+            pendingLang: () => null,
+            failedLang: () => null,
+          },
         },
       ],
     }).compileComponents();

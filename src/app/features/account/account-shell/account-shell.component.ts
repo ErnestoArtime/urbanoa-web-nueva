@@ -1,4 +1,5 @@
 import { EuroPipe } from '../../../shared/pipes/euro.pipe';
+import { LangSelectorComponent } from '../../../shared/components/lang-selector/lang-selector.component';
 import { WalletService } from '../../../core/services/wallet.service';
 import { AccountStoreLinksService } from '../account-store-links.service';
 import { currentUrlSignal } from '../../../core/utils/current-url';
@@ -20,6 +21,7 @@ import { TranslationService } from '../../../core/services/translation.service';
   providers: [AccountStoreLinksService],
   imports: [
     EuroPipe,
+    LangSelectorComponent,
     RouterLink,
     RouterLinkActive,
     AppIconComponent,
@@ -47,6 +49,7 @@ import { TranslationService } from '../../../core/services/translation.service';
               <span>{{ walletService.balance() | euro }}</span>
             }
           </div>
+          <app-lang-selector class="account-language" />
         </div>
         <ul class="list account-list">
           @for (item of menu; track item.key; let i = $index) {
