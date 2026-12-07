@@ -61,7 +61,7 @@
   "parking.wizard.step3.hint": "uk_Selecciona la duración",
   "parking.wizard.step4.label": "uk_Confirmar y pagar",
   "parking.wizard.step4.hint": "uk_Revisa los datos y desliza",
-  "parking.wizard.step5.label": "uk_Resultado",
+  "parking.wizard.step5.label": "Confirmation",
   "parking.wizard.step5.hint": "uk_Ticket de estacionamiento",
   "parking.map.loading": "uk_Cargando zonas...",
   "parking.map.kicker": "uk_Estacionamiento regulado",
