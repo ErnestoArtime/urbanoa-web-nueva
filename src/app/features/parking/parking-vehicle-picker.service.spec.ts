@@ -1,14 +1,13 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router } from '@angular/router';
-import { NEVER } from 'rxjs';
-import { ParkingSessionService } from '../../../core/services/parking-session.service';
-import { VehicleService } from '../../../core/services/vehicle.service';
-import type { Vehicle } from '../../../shared/models/vehicle';
-import { ParkingFlowStore } from '../parking-flow.store';
-import { ParkingWizardLayoutComponent } from './parking-wizard-layout.component';
+import { Router } from '@angular/router';
+import { ParkingSessionService } from '../../core/services/parking-session.service';
+import { VehicleService } from '../../core/services/vehicle.service';
+import type { Vehicle } from '../../shared/models/vehicle';
+import { ParkingFlowStore } from './parking-flow.store';
+import { ParkingVehiclePickerService } from './parking-vehicle-picker.service';
 
-describe('ParkingWizardLayoutComponent', () => {
+describe('ParkingVehiclePickerService', () => {
   it('returns to tariffs and removes stale tariff data when the vehicle changes in a later step', () => {
     const vehicles: Vehicle[] = [
       { id: '1234567', plate: '1234567', isDefault: true },
@@ -16,7 +15,6 @@ describe('ParkingWizardLayoutComponent', () => {
     ];
     const navigate = jasmine.createSpy('navigate').and.resolveTo(true);
     const router = {
-      events: NEVER,
       url: '/app/parking/time-steps',
       parseUrl: () => ({ queryParams: {} }),
       navigate,
@@ -31,7 +29,6 @@ describe('ParkingWizardLayoutComponent', () => {
         provideZonelessChangeDetection(),
         ParkingFlowStore,
         { provide: Router, useValue: router },
-        { provide: ActivatedRoute, useValue: {} },
         { provide: VehicleService, useValue: vehicleService },
         { provide: ParkingSessionService, useValue: { isVehicleParked: () => false } },
       ],
@@ -49,9 +46,9 @@ describe('ParkingWizardLayoutComponent', () => {
       minutes: '60',
       amount: '1,50 €',
     });
-    const component = TestBed.runInInjectionContext(() => new ParkingWizardLayoutComponent());
+    const picker = TestBed.inject(ParkingVehiclePickerService);
 
-    component.selectVehicle(vehicles[1]);
+    picker.select(vehicles[1], true);
 
     expect(navigate).toHaveBeenCalledWith(['/app/parking/tickets'], {
       relativeTo: undefined,

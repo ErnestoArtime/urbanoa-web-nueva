@@ -1,3 +1,4 @@
+import { DayLabelPipe } from '../../../shared/pipes/day-label.pipe';
 import { normalizeSectorColor } from '../../../shared/utils/sector-color';
 import { joinParts } from '../../../shared/utils/join-parts';
 import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
@@ -5,12 +6,11 @@ import { DetailPanelHeaderComponent } from '../../../layout/detail-panel-header/
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
 import { formatEuro } from '../../../core/utils/euro-format';
 import { RuntimeStyleDirective } from '../../../shared/directives/runtime-style.directive';
-import { Component, computed, effect, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
 import { LoaderComponent } from '../../../shared/components/loader/loader.component';
 import { ParkingFlowStore } from '../parking-flow.store';
-import { ParkingVehiclePickerService } from '../parking-vehicle-picker.service';
 import { ParkingFlowQuery, readParkingFlowQuery } from '../parking-flow.model';
 import { NoParkingTimeAvailableError, ParkingTimeStepsService } from '../parking-time-steps.service';
 import type { ParkingTimeStep } from '../models/parking-time-step.model';
@@ -22,6 +22,7 @@ import { opsRelativeDayLabel, formatOpsTime, parseOpsDate } from '../../../core/
 @Component({
   selector: 'app-parking-time-steps',
   imports: [
+    DayLabelPipe,
     OpsErrorModalComponent,
     DetailPanelHeaderComponent,
     AppIconComponent,
@@ -46,7 +47,7 @@ import { opsRelativeDayLabel, formatOpsTime, parseOpsDate } from '../../../core/
           <div>
             <small>{{ 'parking.timeSteps.start' | translate }}</small
             ><strong>{{ startTime() }}</strong>
-            <span class="time-day-label">{{ startDayLabel() | translate }}</span>
+            <span class="time-day-label">{{ startDayLabel() | dayLabel }}</span>
           </div>
           <span class="line"></span>
           <div class="duration-pill">{{ selectedStep().timeFormatted }}</div>
@@ -54,7 +55,7 @@ import { opsRelativeDayLabel, formatOpsTime, parseOpsDate } from '../../../core/
           <div>
             <small>{{ 'parking.timeSteps.end' | translate }}</small
             ><strong>{{ endTime() }}</strong>
-            <span class="time-day-label">{{ endDayLabel() | translate }}</span>
+            <span class="time-day-label">{{ endDayLabel() | dayLabel }}</span>
           </div>
         </div>
       </ng-template>
@@ -73,43 +74,12 @@ import { opsRelativeDayLabel, formatOpsTime, parseOpsDate } from '../../../core/
               ><strong>{{ context().cityName }}</strong></span
             >
           </div>
-          <div class="context-vehicle">
-            <button
-              type="button"
-              class="context-row context-row-button"
-              [disabled]="!picker.canChange()"
-              [attr.aria-expanded]="picker.open()"
-              [attr.aria-label]="'parking.wizard.changeVehicle' | translate"
-              (click)="picker.toggle()"
+          <div class="context-row context-vehicle">
+            <app-icon name="car" />
+            <span
+              ><small>{{ 'parking.wizard.vehicle' | translate }}</small
+              ><strong>{{ context().plate }}</strong></span
             >
-              <app-icon name="car" />
-              <span
-                ><small>{{ 'parking.wizard.vehicle' | translate }}</small
-                ><strong>{{ context().plate }}</strong></span
-              >
-              @if (picker.canChange()) {
-                <span class="context-chevron" aria-hidden="true"></span>
-              }
-            </button>
-            @if (picker.open()) {
-              <div class="context-vehicle-list" role="listbox">
-                @for (vehicle of picker.vehicles(); track vehicle.id) {
-                  <button
-                    type="button"
-                    role="option"
-                    class="context-vehicle-option"
-                    [class.selected]="vehicle.plate === context().plate"
-                    [attr.aria-selected]="vehicle.plate === context().plate"
-                    (click)="picker.select(vehicle, true)"
-                  >
-                    <strong>{{ vehicle.plate }}</strong>
-                    @if (vehicle.label) {
-                      <small>{{ vehicle.label }}</small>
-                    }
-                  </button>
-                }
-              </div>
-            }
           </div>
         </div>
       </div>
@@ -190,9 +160,8 @@ import { opsRelativeDayLabel, formatOpsTime, parseOpsDate } from '../../../core/
   `,
   styleUrl: './time-steps.component.css',
 })
-export class ParkingTimeStepsComponent implements OnInit, OnDestroy {
+export class ParkingTimeStepsComponent implements OnInit {
   readonly requestError = signal<unknown>(null);
-  readonly picker = inject(ParkingVehiclePickerService);
   private readonly route = inject(ActivatedRoute);
   private readonly store = inject(ParkingFlowStore);
   private readonly timeStepsService = inject(ParkingTimeStepsService);
@@ -266,10 +235,6 @@ export class ParkingTimeStepsComponent implements OnInit, OnDestroy {
 
   private currentlyLoadedPlate = '';
   private loadRevision = 0;
-
-  ngOnDestroy(): void {
-    this.picker.close();
-  }
 
   async ngOnInit(): Promise<void> {
     this.currentlyLoadedPlate = this.query().plate;

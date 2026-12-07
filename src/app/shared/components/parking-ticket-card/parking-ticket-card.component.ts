@@ -1,3 +1,4 @@
+import { DayLabelPipe } from '../../pipes/day-label.pipe';
 import { NavigationToCarService } from '../../../core/services/navigation-to-car.service';
 import { AppIconComponent } from '../../icons/app-icon.component';
 import { formatEuro } from '../../../core/utils/euro-format';
@@ -16,7 +17,7 @@ export type ParkingTicketCardVariant = 'dashboard' | 'operations-current' | 'det
 @Component({
   selector: 'app-parking-ticket-card',
   standalone: true,
-  imports: [AppIconComponent, RuntimeStyleDirective, RouterLink, TranslatePipe, TicketCutAlignDirective],
+  imports: [DayLabelPipe, AppIconComponent, RuntimeStyleDirective, RouterLink, TranslatePipe, TicketCutAlignDirective],
   template: `
     @if (parking(); as active) {
       <article
@@ -56,7 +57,7 @@ export type ParkingTicketCardVariant = 'dashboard' | 'operations-current' | 'det
             <small>{{ 'dashboard.ticket.start' | translate }}</small>
             <strong>{{ active.startTime }}</strong>
             @if (active.startDayLabel; as startDayLabel) {
-              <span class="ticket-day-label">{{ startDayLabel | translate }}</span>
+              <span class="ticket-day-label">{{ startDayLabel | dayLabel }}</span>
             }
           </div>
           <p>{{ active.durationLabel }}</p>
@@ -64,7 +65,7 @@ export type ParkingTicketCardVariant = 'dashboard' | 'operations-current' | 'det
             <small>{{ 'dashboard.ticket.end' | translate }}</small>
             <strong>{{ active.endTime }}</strong>
             @if (active.endDayLabel; as endDayLabel) {
-              <span class="ticket-day-label">{{ endDayLabel | translate }}</span>
+              <span class="ticket-day-label">{{ endDayLabel | dayLabel }}</span>
             }
           </div>
         </div>

@@ -48,6 +48,7 @@ describe('OperationsDetailComponent navigation', () => {
 
     expect(fixture.nativeElement.querySelector('.ticket-card')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('.refund-detail')).toBeNull();
+    expect(fixture.componentInstance.duration()).toBe('10min');
   });
   const params = new BehaviorSubject(convertToParamMap({ id: 'first' }));
   const operations = signal<Operation[]>([]);
@@ -89,7 +90,7 @@ describe('OperationsDetailComponent navigation', () => {
           provide: CitiesService,
           useValue: { getCities: () => Promise.resolve([]), nameFor: () => '', coordinatesFor: () => ({ latitude: 43, longitude: -2 }) },
         },
-        { provide: TranslationService, useValue: { translate: (key: string) => key } },
+        { provide: TranslationService, useValue: { translate: (key: string) => key, currentLang$: () => 'es' } },
       ],
     }).compileComponents();
   });
@@ -98,6 +99,18 @@ describe('OperationsDetailComponent navigation', () => {
     const fixture = TestBed.createComponent(OperationsDetailComponent);
     await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('app-location-map')).not.toBeNull();
+  });
+
+  it('shows the full fine in history and the payment amount for a paid fine', async () => {
+    operations.update((items) => items.map((op) => ({ ...op, amount: -10, fineAmount: 80 })));
+    const fixture = TestBed.createComponent(OperationsDetailComponent);
+    await fixture.whenStable();
+    const displayedAmount = () => fixture.nativeElement.querySelector('.fine-payment-amount')?.textContent?.trim();
+    expect(displayedAmount()).toMatch(/^80,00\s*€$/);
+
+    operations.update((items) => items.map((op) => ({ ...op, type: OperationType.FINE_PAYMENT })));
+    await fixture.whenStable();
+    expect(displayedAmount()).toMatch(/^10,00\s*€$/);
   });
 
   it('reloads each selection including returning to the first item', async () => {

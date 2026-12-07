@@ -1,3 +1,5 @@
+import { calendarRelativeDayLabel, formatLocalCalendarDate } from '../../../core/utils/ops-date';
+import { DayLabelPipe } from '../../../shared/pipes/day-label.pipe';
 import { NavigationToCarService } from '../../../core/services/navigation-to-car.service';
 import { OpsErrorModalComponent } from '../../../shared/components/result-modal/ops-error-modal.component';
 import { ticketLocationLabel } from '../../../shared/utils/ticket-location';
@@ -9,7 +11,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { distinctUntilChanged, map } from 'rxjs/operators';
 import { OperationsService } from '../../../core/services/operations.service';
-import { isHistoricalUnpaidFine } from '../../../core/services/unpaid-fines.service';
+import { isHistoricalUnpaidFine, operationDisplayAmount } from '../../../core/services/unpaid-fines.service';
 import { OperationType } from '../../../shared/models/operation-type';
 import { OperationIconComponent } from '../../../shared/components/operation-icon/operation-icon.component';
 import { AppIconComponent } from '../../../shared/icons/app-icon.component';
@@ -24,6 +26,7 @@ import { TicketCutAlignDirective } from '../../../shared/directives/ticket-cut-a
 @Component({
   selector: 'app-operations-detail',
   imports: [
+    DayLabelPipe,
     OpsErrorModalComponent,
     EuroPipe,
     RuntimeStyleDirective,
@@ -137,7 +140,9 @@ import { TicketCutAlignDirective } from '../../../shared/directives/ticket-cut-a
           <header class="detail-heading">
             <app-operation-icon [type]="operation.type" />
             <div>
-              <span>{{ 'ops.detail.title' | translate: { id: id() } }}</span>
+              @if (!isTicketOperation()) {
+                <span>{{ 'ops.detail.title' | translate: { id: id() } }}</span>
+              }
               <h1>{{ detailTitle() | translate }}</h1>
             </div>
           </header>
@@ -184,33 +189,27 @@ import { TicketCutAlignDirective } from '../../../shared/directives/ticket-cut-a
               <article appTicketCutAlign class="ticket-card" [appRuntimeStyle]="{ '--ticket-header-color': ticketHeaderColor() }">
                 <div class="ticket-accent">{{ ticketLocationLabel(operation) }}</div>
                 <div class="ticket-header">
-                  <app-operation-icon [type]="operation.type" />
-                  <div>
-                    <strong>{{ operation.plate }}</strong>
+                  <strong class="ticket-field"><app-icon name="car" [stroke]="false" />{{ operation.plate }}</strong>
+                  <small>
                     @if (transactionId(); as number) {
-                      <span>{{ 'ops.detail.operationId' | translate }} {{ number }}</span>
+                      # {{ number }}
                     }
-                    @if (operation.ticketName) {
-                      <small class="ticket-context">{{ operation.ticketName }}</small>
-                    }
-                  </div>
-                  <div class="ticket-date">
-                    <small>{{ 'ops.detail.date' | translate }}</small>
-                    <strong>{{ dateTime(operation) }}</strong>
-                  </div>
+                  </small>
+                  <span class="ticket-field"><app-icon name="dateRange" [stroke]="false" />{{ ticketDate(operation.date) }}</span>
+                  <small>{{ operation.sectorName }}</small>
                 </div>
                 <div class="ticket-timeline">
                   <div>
                     <small>{{ 'ops.detail.start' | translate }}</small
                     ><strong>{{ startTime() }}</strong
-                    ><span>{{ operation.startDate ?? operation.date }}</span>
+                    ><span>{{ relativeDay(operation.startDate ?? operation.date) | dayLabel }}</span>
                   </div>
                   <i></i><b>{{ duration() }}</b
                   ><i></i>
                   <div>
                     <small>{{ 'ops.detail.end' | translate }}</small
                     ><strong>{{ endTime() }}</strong
-                    ><span>{{ operation.endDate ?? operation.date }}</span>
+                    ><span>{{ relativeDay(operation.endDate ?? operation.date) | dayLabel }}</span>
                   </div>
                 </div>
                 <div class="ticket-cut" data-ticket-cut></div>
@@ -224,20 +223,16 @@ import { TicketCutAlignDirective } from '../../../shared/directives/ticket-cut-a
                     ><span>{{ paymentMethodLabel() }}</span>
                   </div>
                 </div>
-                @if (hasPaymentBreakdown()) {
+                @if (hasSplitPayment()) {
                   <div class="ticket-payment-breakdown">
-                    @if (walletPaymentAmount() > 0) {
-                      <p>
-                        <span>{{ 'ops.detail.wallet' | translate }}</span
-                        ><strong>{{ walletPaymentAmount() | euro }}</strong>
-                      </p>
-                    }
-                    @if (cardPaymentAmount() > 0) {
-                      <p>
-                        <span>{{ cardPaymentLabel() }}</span
-                        ><strong>{{ cardPaymentAmount() | euro }}</strong>
-                      </p>
-                    }
+                    <p>
+                      <span>{{ 'ops.detail.wallet' | translate }}</span
+                      ><strong>{{ walletPaymentAmount() | euro }}</strong>
+                    </p>
+                    <p>
+                      <span>{{ cardPaymentLabel() }}</span
+                      ><strong>{{ cardPaymentAmount() | euro }}</strong>
+                    </p>
                   </div>
                 }
               </article>
@@ -346,13 +341,17 @@ export class OperationsDetailComponent {
   });
   readonly startTime = () => this.op()?.startTime ?? '--:--';
   readonly endTime = () => this.op()?.endTime ?? '--:--';
-  readonly duration = () => this.op()?.durationLabel ?? '—';
+  readonly duration = () => this.op()?.durationLabel?.replace(/ (h|min)\b/g, '$1') ?? '—';
   readonly transactionId = computed(() => this.op()?.operationNumber ?? '');
-  readonly absoluteAmount = computed(() => Math.abs(this.op()?.amount ?? 0));
+  readonly absoluteAmount = computed(() => {
+    const operation = this.op();
+    return operation ? Math.abs(operationDisplayAmount(operation)) : 0;
+  });
   readonly isFreeTicket = computed(() => this.isTicketOperation() && this.absoluteAmount() < 0.005);
   readonly walletPaymentAmount = computed(() => Math.abs(this.op()?.paymentBreakdown?.walletAmount ?? 0));
   readonly cardPaymentAmount = computed(() => Math.abs(this.op()?.paymentBreakdown?.cardAmount ?? 0));
   readonly hasPaymentBreakdown = computed(() => this.walletPaymentAmount() > 0 || this.cardPaymentAmount() > 0);
+  readonly hasSplitPayment = computed(() => this.walletPaymentAmount() > 0 && this.cardPaymentAmount() > 0);
   readonly cardPaymentLabel = computed(
     () => this.op()?.paymentBreakdown?.cardLabel || this.op()?.cardLabel || this.translationService.translate('ops.detail.card'),
   );
@@ -467,6 +466,16 @@ export class OperationsDetailComponent {
   dateTime(operation: { date: string; operationTime?: string; startTime?: string; endTime?: string }): string {
     const time = operation.operationTime ?? operation.endTime ?? operation.startTime;
     return time ? `${operation.date} · ${time}` : operation.date;
+  }
+
+  relativeDay(value: string): string {
+    return calendarRelativeDayLabel(value, formatLocalCalendarDate(new Date()));
+  }
+
+  ticketDate(value: string): string {
+    const [day, month, year] = value.split('/').map(Number);
+    if (!day || !month || !year) return value;
+    return new Intl.DateTimeFormat(this.translationService.currentLang$(), { dateStyle: 'medium' }).format(new Date(year, month - 1, day));
   }
 
   formatFineAmount(amount: number): string {

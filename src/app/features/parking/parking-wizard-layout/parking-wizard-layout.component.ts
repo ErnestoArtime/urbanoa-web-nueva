@@ -1,12 +1,11 @@
+import { joinParts } from '../../../shared/utils/join-parts';
 import { currentUrlSignal } from '../../../core/utils/current-url';
 import { RuntimeStyleDirective } from '../../../shared/directives/runtime-style.directive';
 import { Component, computed, inject, OnInit } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
 import { ParkingFlowStore } from '../parking-flow.store';
 import { VehicleService } from '../../../core/services/vehicle.service';
-import { ParkingVehiclePickerService } from '../parking-vehicle-picker.service';
-import type { Vehicle } from '../../../shared/models/vehicle';
 
 interface WizardStep {
   labelKey: string;
@@ -50,7 +49,7 @@ interface WizardStep {
           }
         </ol>
 
-        @if (hasAvailableVehicles() && (query()['cityName'] || query()['plate'])) {
+        @if (hasAvailableVehicles() && query()['cityName']) {
           <section class="wizard-summary">
             <span>{{ 'parking.wizard.currentSelection' | translate }}</span>
             @if (query()['cityName']) {
@@ -62,7 +61,7 @@ interface WizardStep {
             @if (query()['zone']) {
               <p>
                 <small>{{ 'common.zone' | translate }}</small
-                ><strong>{{ query()['zone'] }}</strong>
+                ><strong>{{ joinParts([query()['zone'], query()['sector']]) }}</strong>
               </p>
             }
             @if (query()['street']) {
@@ -70,43 +69,6 @@ interface WizardStep {
                 <small>{{ 'parking.wizard.street' | translate }}</small
                 ><strong>{{ query()['street'] }}</strong>
               </p>
-            }
-            @if (!isTariffList() && query()['plate']) {
-              <div class="vehicle-picker">
-                <small>{{ 'parking.wizard.vehicle' | translate }}</small
-                ><button
-                  type="button"
-                  class="vehicle-picker-trigger"
-                  [disabled]="!canChangeVehicle()"
-                  [attr.aria-expanded]="vehiclePickerOpen()"
-                  [attr.aria-label]="'parking.wizard.changeVehicle' | translate"
-                  (click)="toggleVehiclePicker()"
-                >
-                  <strong>{{ query()['plate'] }}</strong>
-                  @if (canChangeVehicle()) {
-                    <span class="vehicle-picker-chevron" aria-hidden="true"></span>
-                  }
-                </button>
-                @if (vehiclePickerOpen()) {
-                  <div class="vehicle-picker-menu" role="listbox">
-                    @for (vehicle of availableVehicles(); track vehicle.id) {
-                      <button
-                        type="button"
-                        role="option"
-                        class="vehicle-picker-option"
-                        [class.selected]="vehicle.id === query()['vehicleId']"
-                        [attr.aria-selected]="vehicle.id === query()['vehicleId']"
-                        (click)="selectVehicle(vehicle)"
-                      >
-                        <strong>{{ vehicle.plate }}</strong>
-                        @if (vehicle.label) {
-                          <small>{{ vehicle.label }}</small>
-                        }
-                      </button>
-                    }
-                  </div>
-                }
-              </div>
             }
             @if (query()['duration']) {
               <p>
@@ -123,43 +85,6 @@ interface WizardStep {
           <span>{{ 'parking.wizard.step' | translate: { current: '' + (currentStep() + 1), total: '' + steps.length } }}</span>
           <strong>{{ steps[currentStep()].labelKey | translate }}</strong>
           <div class="mobile-progress"><i [appRuntimeStyle]="{ width: ((currentStep() + 1) / steps.length) * 100 + '%' }"></i></div>
-          @if (!isTariffList() && currentStep() !== 2 && query()['plate']) {
-            <div class="mobile-vehicle-picker">
-              <small>{{ 'parking.wizard.vehicle' | translate }}</small>
-              <button
-                type="button"
-                class="mobile-vehicle-picker-trigger"
-                [disabled]="!canChangeVehicle()"
-                (click)="toggleVehiclePicker()"
-                [attr.aria-expanded]="vehiclePickerOpen()"
-                [attr.aria-label]="'parking.wizard.changeVehicle' | translate"
-              >
-                <strong>{{ query()['plate'] }}</strong>
-                @if (canChangeVehicle()) {
-                  <span class="vehicle-picker-chevron" aria-hidden="true"></span>
-                }
-              </button>
-              @if (vehiclePickerOpen()) {
-                <div class="vehicle-picker-menu" role="listbox">
-                  @for (vehicle of availableVehicles(); track vehicle.id) {
-                    <button
-                      type="button"
-                      role="option"
-                      class="vehicle-picker-option"
-                      [class.selected]="vehicle.id === query()['vehicleId']"
-                      [attr.aria-selected]="vehicle.id === query()['vehicleId']"
-                      (click)="selectVehicle(vehicle)"
-                    >
-                      <strong>{{ vehicle.plate }}</strong>
-                      @if (vehicle.label) {
-                        <small>{{ vehicle.label }}</small>
-                      }
-                    </button>
-                  }
-                </div>
-              }
-            </div>
-          }
         </header>
         <div class="wizard-route">
           <router-outlet />
@@ -170,14 +95,10 @@ interface WizardStep {
   styleUrl: './parking-wizard-layout.component.css',
 })
 export class ParkingWizardLayoutComponent implements OnInit {
-  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly store = inject(ParkingFlowStore);
   private readonly vehicleService = inject(VehicleService);
   readonly hasAvailableVehicles = computed(() => this.vehicleService.vehicles().length > 0);
-  readonly availableVehicles = computed(() => this.vehicleService.vehicles());
-  private readonly picker = inject(ParkingVehiclePickerService);
-  readonly vehiclePickerOpen = computed(() => this.picker.open() && this.currentStep() !== 2);
   readonly steps: WizardStep[] = [
     { labelKey: 'parking.wizard.step1.label', hintKey: 'parking.wizard.step1.hint', path: '/app/parking' },
     { labelKey: 'parking.zones', hintKey: 'parking.wizard.step2.hint', path: '/app/parking/tickets' },
@@ -185,6 +106,7 @@ export class ParkingWizardLayoutComponent implements OnInit {
     { labelKey: 'parking.wizard.step4.label', hintKey: 'parking.wizard.step4.hint', path: '/app/parking/confirm' },
     { labelKey: 'parking.wizard.step5.label', hintKey: 'parking.wizard.step5.hint', path: '/app/parking/success' },
   ];
+  readonly joinParts = joinParts;
   private readonly url = currentUrlSignal(this.router);
   readonly isMapScreen = computed(() => this.url().split(/[?#]/, 1)[0] === '/app/parking');
   readonly isPurchaseScreen = computed(() => {
@@ -199,6 +121,7 @@ export class ParkingWizardLayoutComponent implements OnInit {
       ...urlParams,
       ...(cityName ? { cityName } : {}),
       ...(s.zoneName ? { zone: s.zoneName } : {}),
+      ...(s.sectorName ? { sector: s.sectorName } : {}),
       ...(s.street ? { street: s.street } : {}),
       ...(s.streetId ? { streetId: s.streetId } : {}),
       ...(s.plate ? { plate: s.plate } : {}),
@@ -210,21 +133,7 @@ export class ParkingWizardLayoutComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     if (this.vehicleService.source() !== 'remote') await this.vehicleService.load();
   }
-
-  toggleVehiclePicker(): void {
-    if (this.canChangeVehicle()) this.picker.toggle();
-  }
-
-  selectVehicle(vehicle: Vehicle): void {
-    if (!this.canChangeVehicle()) return;
-    this.picker.select(vehicle, this.currentStep() > 0, this.route);
-  }
-
-  canChangeVehicle(): boolean {
-    return this.currentStep() < 4 && this.availableVehicles().length > 1;
-  }
   private readonly routeSegment = computed(() => this.url().split(/[?#]/)[0].replace(/\/+$/, '').split('/').at(-1));
-  readonly isTariffList = computed(() => this.routeSegment() === 'tickets');
   readonly currentStep = computed(() => {
     switch (this.routeSegment()) {
       case 'success':

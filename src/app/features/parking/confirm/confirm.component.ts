@@ -88,14 +88,10 @@ import { AppIconComponent } from '../../../shared/icons/app-icon.component';
           <span>{{ 'parking.confirm.vehicle' | translate }}</span
           ><strong>{{ query().plate }}</strong>
         </p>
-        <p class="total-row">
-          <span>{{ 'payment.total' | translate }}</span
-          ><strong>{{ formatEuro(totalAmount()) }}</strong>
-        </p>
         @if (walletUsed() > 0) {
           <button
             type="button"
-            class="mobile-confirm-detail mobile-wallet-button"
+            class="confirm-detail detail-button"
             [attr.aria-label]="'parking.confirm.changePayment' | translate"
             [disabled]="loading()"
             (click)="walletManagerOpen.set(true)"
@@ -105,14 +101,31 @@ import { AppIconComponent } from '../../../shared/icons/app-icon.component';
             <strong>{{ 'parking.confirm.balanceAvailable' | translate: { amount: formatEuro(walletService.balance()) } }}</strong>
           </button>
         }
-        <div class="mobile-confirm-detail mobile-duration">
+        @if (requiresCard()) {
+          <button
+            type="button"
+            class="confirm-detail detail-button"
+            [attr.aria-label]="'parking.confirm.changePayment' | translate"
+            [disabled]="loading()"
+            (click)="walletManagerOpen.set(true)"
+          >
+            <app-icon name="card" [stroke]="false" />
+            <span>{{ 'payment.methodLabel' | translate }}</span>
+            @if (selectedCard().last4) {
+              <strong>{{ selectedCard().brand }} •••• {{ selectedCard().last4 }}</strong>
+            } @else {
+              <strong>{{ 'dashboard.cardEmptyTitle' | translate }}</strong>
+            }
+          </button>
+        }
+        <div class="confirm-detail duration-detail">
           <app-icon name="clock" [stroke]="false" />
           <strong>{{ query().duration }}</strong>
           <span>{{ 'parking.timeSteps.end' | translate }}: {{ query().endTime }}</span>
         </div>
       </div>
 
-      <app-payment-summary [wallet]="wallet()" [totalAmount]="totalAmount()" [class.mobile-card-details]="requiresCard()">
+      <app-payment-summary [wallet]="wallet()" [totalAmount]="totalAmount()" [class.card-details]="requiresCard()">
         <section class="payment-selector" [class.empty-payment]="requiresCard() && !usableCards().length">
           @if (requiresCard() && usableCards().length > 1) {
             <p class="card-needed">{{ 'payment.chooseCard' | translate: { amount: formatEuroNumber(cardAmount()) } }}</p>
@@ -132,16 +145,10 @@ import { AppIconComponent } from '../../../shared/icons/app-icon.component';
             }
           }
         </section>
-        @if (walletUsed() > 0) {
-          <p class="remaining-balance">
-            <span>{{ 'parking.confirm.remainingBalance' | translate }}</span>
-            <strong>{{ formatEuro(walletService.balance() - walletUsed()) }}</strong>
-          </p>
-        }
       </app-payment-summary>
 
       <div class="sticky-actions" [attr.aria-busy]="loading()">
-        <div class="mobile-payment-totals">
+        <div class="payment-totals">
           <p class="payment-total">
             <span>{{ 'payment.total' | translate }}</span>
             <strong>{{ formatEuro(totalAmount()) }}</strong>
@@ -182,15 +189,6 @@ import { AppIconComponent } from '../../../shared/icons/app-icon.component';
         />
       </div>
 
-      <button
-        type="button"
-        class="btn btn-ghost change-payment"
-        [class.mobile-card-details]="requiresCard()"
-        [disabled]="loading()"
-        (click)="walletManagerOpen.set(true)"
-      >
-        {{ 'parking.confirm.changePayment' | translate }}
-      </button>
       @if (walletManagerOpen()) {
         <app-wallet-manager-modal (closed)="walletManagerOpen.set(false)" />
       }

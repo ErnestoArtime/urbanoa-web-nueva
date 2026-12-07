@@ -19,60 +19,56 @@
   margin-bottom: 0.8rem;
 }
 .summary {
-  padding: 0.85rem 1rem;
-}
-.summary > p {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.48rem 0;
-  border-bottom: 1px solid var(--color-border);
-}
-.summary > p span {
-  color: var(--color-text-muted);
-}
-.summary > p.total-row {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-.summary > p.total-row strong {
-  color: var(--color-primary);
-  font-size: var(--text-lg);
+  padding: 0;
 }
 .zone-heading {
   display: block;
   padding: 0.35rem 1rem;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
   background: var(--sector-color);
   color: var(--color-on-primary);
   text-align: center;
 }
 .confirmation-timeline {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: auto 1fr auto 1fr auto;
   align-items: center;
   gap: 0.5rem;
-  padding-block: 1rem;
+  padding: 0.75rem 0.85rem 0.35rem;
   text-align: center;
+}
+.confirmation-timeline::before,
+.confirmation-timeline::after {
+  grid-row: 1;
+  height: 1px;
+  background: var(--color-accent-soft);
+  content: '';
+}
+.confirmation-timeline::before {
+  grid-column: 2;
+}
+.confirmation-timeline::after {
+  grid-column: 4;
 }
 .confirmation-timeline > div {
   display: grid;
 }
+.confirmation-timeline > div:first-child {
+  grid-area: 1 / 1;
+  text-align: left;
+}
+.confirmation-timeline > div:last-child {
+  grid-area: 1 / 5;
+  text-align: right;
+}
 .confirmation-timeline small {
   color: var(--color-text-muted);
 }
-.remaining-balance {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding-block: 0.5rem;
-}
-.change-payment {
-  display: block;
-  width: 100%;
-  margin-top: 0.7rem;
-  text-align: center;
-  font-size: var(--text-xs);
+.confirmation-duration {
+  grid-area: 1 / 3;
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
 }
 .payment-selector {
   display: grid;
@@ -119,10 +115,67 @@
 .sticky-actions {
   margin-top: 1rem;
 }
+.confirmation-context,
+.confirm-detail {
+  display: grid;
+  grid-template-columns: 1.35rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0 0.75rem;
+  margin: 0;
+  padding: 0.55rem 0.85rem;
+  border: 0;
+}
 .confirmation-context app-icon,
-.mobile-confirm-detail,
-.mobile-payment-totals {
+.confirm-detail app-icon {
+  grid-row: span 2;
+  color: var(--color-primary);
+}
+.confirmation-context span,
+.confirm-detail span {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+.confirmation-context strong,
+.confirm-detail strong {
+  font-weight: var(--font-regular);
+}
+.detail-button {
+  width: 100%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.duration-detail {
+  padding-bottom: 0.75rem;
+}
+app-payment-summary:not(.card-details) {
   display: none;
+}
+.payment-totals {
+  display: grid;
+  gap: 0.4rem;
+}
+.payment-totals p {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.payment-totals strong {
+  font-weight: var(--font-regular);
+  text-align: right;
+}
+.payment-totals .payment-total,
+.payment-total strong {
+  font-size: var(--text-lg);
+  font-weight: var(--font-bold);
+}
+.payment-balance {
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--color-border);
 }
 @media (max-width: 959px) {
   :host {
@@ -137,82 +190,7 @@
     padding: 0.65rem 0.9rem 0;
   }
   .summary {
-    padding: 0;
     box-shadow: none;
-  }
-  .zone-heading {
-    border-radius: var(--radius-md) var(--radius-md) 0 0;
-  }
-  .confirmation-timeline {
-    grid-template-columns: auto 1fr auto 1fr auto;
-    padding: 0.75rem 0.85rem 0.35rem;
-  }
-  .confirmation-timeline::before,
-  .confirmation-timeline::after {
-    grid-row: 1;
-    height: 1px;
-    background: var(--color-accent-soft);
-    content: '';
-  }
-  .confirmation-timeline::before {
-    grid-column: 2;
-  }
-  .confirmation-timeline::after {
-    grid-column: 4;
-  }
-  .confirmation-timeline > div:first-child {
-    grid-area: 1 / 1;
-    text-align: left;
-  }
-  .confirmation-timeline > div:last-child {
-    grid-area: 1 / 5;
-    text-align: right;
-  }
-  .confirmation-duration {
-    grid-area: 1 / 3;
-    padding: 0.35rem 0.65rem;
-    border-radius: var(--radius-sm);
-    background: var(--color-accent-soft);
-  }
-  .summary > .confirmation-context,
-  .mobile-confirm-detail {
-    display: grid;
-    grid-template-columns: 1.35rem minmax(0, 1fr);
-    align-items: center;
-    gap: 0 0.75rem;
-    padding: 0.55rem 0.85rem;
-    border: 0;
-  }
-  .confirmation-context app-icon,
-  .mobile-confirm-detail app-icon {
-    display: block;
-    grid-row: span 2;
-    color: var(--color-primary);
-  }
-  .confirmation-context span,
-  .mobile-confirm-detail span {
-    color: var(--color-text-muted);
-    font-size: var(--text-xs);
-  }
-  .confirmation-context strong,
-  .mobile-confirm-detail strong {
-    font-weight: var(--font-regular);
-  }
-  .mobile-wallet-button {
-    width: 100%;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .mobile-duration {
-    padding-bottom: 0.75rem;
-  }
-  .summary > .total-row,
-  app-payment-summary:not(.mobile-card-details),
-  .change-payment:not(.mobile-card-details) {
-    display: none;
   }
   .sticky-actions {
     position: sticky;
@@ -225,30 +203,6 @@
     border: 0;
     background: var(--parking-purchase-background, var(--color-surface));
     box-shadow: none;
-  }
-  .mobile-payment-totals {
-    display: grid;
-    gap: 0.4rem;
-  }
-  .mobile-payment-totals p {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin: 0;
-    font-size: var(--text-sm);
-  }
-  .mobile-payment-totals strong {
-    font-weight: var(--font-regular);
-    text-align: right;
-  }
-  .mobile-payment-totals .payment-total,
-  .payment-total strong {
-    font-size: var(--text-lg);
-    font-weight: var(--font-bold);
-  }
-  .payment-balance {
-    padding-top: 0.4rem;
-    border-top: 1px solid var(--color-border);
   }
 }
 @media (min-width: 960px) and (max-height: 950px) {
@@ -263,18 +217,16 @@
     font-size: var(--text-xl);
     margin-bottom: 0.55rem;
   }
-  .summary {
-    padding: 0.65rem 0.9rem;
-  }
-  .summary > p {
-    padding: 0.34rem 0;
-  }
-  .zone-heading {
-    padding-bottom: 0.25rem;
+  .confirmation-context,
+  .confirm-detail {
+    padding-block: 0.3rem;
   }
 }
 @media (min-width: 960px) {
   .page-title {
     display: none;
+  }
+  .payment-totals {
+    margin-bottom: 0.8rem;
   }
 }

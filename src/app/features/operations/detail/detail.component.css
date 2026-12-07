@@ -231,26 +231,20 @@
 }
 .ticket-header {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.8rem;
+  gap: 0.6rem 0.8rem;
   padding: 1.2rem;
 }
-.ticket-header > div {
-  display: flex;
-  flex-direction: column;
-}
-.ticket-header > div > strong {
-  font-size: var(--text-lg);
-}
-.ticket-header span {
+.ticket-header small {
   color: var(--color-text-muted);
-}
-.ticket-date {
   text-align: right;
 }
-.ticket-date small {
-  color: var(--color-text-muted);
+.ticket-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: var(--font-regular);
 }
 .ticket-timeline {
   display: grid;
@@ -333,10 +327,6 @@
 }
 .refund-detail {
   border-top: 14px solid var(--ticket-header-color, var(--color-sector-fallback));
-}
-.ticket-context {
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
 }
 .transaction {
   display: flex;
