@@ -43,8 +43,7 @@ describe('ParkingTicketsComponent', () => {
     const card = (fixture.nativeElement as HTMLElement).querySelector('.ticket-option-information')!;
     expect(card.querySelector('h2')?.textContent?.trim()).toBe('Zona 2 · Z2 Azul');
     const header = getComputedStyle(card.querySelector('.ticket-zone-header')!);
-    expect(header.getPropertyValue('--ticket-zone-color').trim()).toBe('#1E88E5');
-    expect(header.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    expect(header.backgroundColor).toBe('rgb(114, 120, 116)');
     expect(card.querySelector('.ticket-behavior p')?.textContent?.trim()).toBe(notice);
     expect(card.querySelector('.ticket-behavior app-icon')).not.toBeNull();
     expect(card.querySelector('.ticket-meta, .ticket-action')).toBeNull();

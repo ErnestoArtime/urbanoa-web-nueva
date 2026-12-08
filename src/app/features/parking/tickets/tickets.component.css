@@ -27,6 +27,10 @@
     color: contrast-color(var(--ticket-zone-color));
   }
 }
+.ticket-option-information .ticket-zone-header {
+  background: var(--color-parking-unavailable);
+  color: var(--color-on-primary);
+}
 .ticket-zone-header h2 {
   margin: 0;
   font-size: var(--text-sm);
