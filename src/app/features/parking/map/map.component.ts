@@ -260,7 +260,6 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
     const color = this.markerZone()?.color;
     return { '--map-marker-sector-color': color ? '#' + color : null };
   });
-  private readonly parkingStatusesLoading = signal(false);
   readonly vehicles = this.vehicleService.vehicles;
   private readonly parkingSessionService = inject(ParkingSessionService);
   readonly isParkedIn = (vehicle: Vehicle) =>
@@ -281,7 +280,7 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
   readonly canStartParking = computed(() => {
     const zone = this.selectedZone();
     const vehicle = this.selectedVehicle();
-    return Boolean(zone && vehicle && !this.mapError() && !this.sectorResolving() && !this.parkingStatusesLoading());
+    return Boolean(zone && vehicle && !this.mapError() && !this.sectorResolving());
   });
   readonly showVehicleSelector = signal(false);
   private readonly syncSelectedVehicle = effect(() => {
@@ -368,13 +367,14 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
     this.scheduleMapResize();
     void this.autoLocate();
     void this.loadRealZones();
-    this.parkingStatusesLoading.set(true);
     void this.confirmCities();
     try {
       await vehiclesRequest;
       if (this.destroyed) return;
+      const currentId = this.selectedVehicle()?.id;
       this.selectedVehicle.set(
-        this.availableVehicles().find((vehicle) => vehicle.id === this.query.vehicleId || vehicle.plate === this.query.plate) ??
+        this.availableVehicles().find((vehicle) => vehicle.id === currentId) ??
+          this.availableVehicles().find((vehicle) => vehicle.id === this.query.vehicleId || vehicle.plate === this.query.plate) ??
           preferredVehicle(this.availableVehicles()),
       );
       const vehicle = this.selectedVehicle();
@@ -385,8 +385,6 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
         this.mapResponseError.set(error);
         this.mapError.set(true);
       }
-    } finally {
-      this.parkingStatusesLoading.set(false);
     }
   }
 
@@ -511,7 +509,7 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
         latitude: center.lat,
         longitude: center.lng,
       });
-      if (requestVersion !== this.sectorRequestVersion || this.selectedVehicle() !== vehicle || this.mapError()) return;
+      if (requestVersion !== this.sectorRequestVersion || this.selectedVehicle()?.id !== vehicle.id || this.mapError()) return;
 
       // A KML zone identifier can correspond to a sector ID or to a zone ID in OPS.
       const validSectors = sectors.filter((sector) => sector.sectorId > 0);
@@ -545,6 +543,7 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
     names: { zone: string; sector: string },
     color: string,
   ): Promise<boolean> {
+    this.store.startNewParking(vehicle.id, vehicle.plate);
     this.store.update({
       city: this.selected.id,
       cityId: String(this.selected.contractId),
