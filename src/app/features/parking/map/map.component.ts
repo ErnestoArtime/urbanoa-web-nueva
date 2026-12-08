@@ -27,6 +27,7 @@ import { createGoogleMapStyle } from '../../../shared/maps/google-map-style';
 const USER_LOCATION_ZOOM = 17;
 const CITY_ZOOM = 15;
 const ZONES_ZOOM = 13;
+const CITY_PADDING = 16;
 const OVERVIEW_PADDING = 48;
 const LOCALITY_DEBOUNCE_MS = 500;
 const HANDHELD_REFINE_WINDOW_MS = 15_000;
@@ -590,8 +591,8 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
   }
 
   private initializeLeafletMap(points: L.LatLngTuple[]): void {
-    this.leafletMap = L.map(this.mapContainer.nativeElement, { zoomControl: false });
-    if (this.cityChosen) this.leafletMap.setView(points[0], CITY_ZOOM);
+    this.leafletMap = L.map(this.mapContainer.nativeElement, { zoomControl: false, zoomSnap: 0.25 });
+    if (this.cityChosen) this.frameCity(this.selected);
     else this.leafletMap.fitBounds(L.latLngBounds(points), { padding: [OVERVIEW_PADDING, OVERVIEW_PADDING], maxZoom: ZONES_ZOOM - 1 });
     this.leafletMap.on('movestart', () => this.handleMapMoveStart());
     this.leafletMap.on('dragstart', () => this.geolocation.pause());
@@ -621,7 +622,8 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
       this.handleMapMoveStart();
     });
     this.googleMap.addListener('center_changed', () => this.handleMapMoveStart());
-    if (!this.cityChosen) {
+    if (this.cityChosen) this.frameCity(this.selected);
+    else {
       const bounds = new googleMaps.LatLngBounds();
       points.forEach(([pointLat, pointLng]) => bounds.extend({ lat: pointLat, lng: pointLng }));
       this.googleMap.fitBounds(bounds, OVERVIEW_PADDING);
@@ -708,13 +710,25 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
   }
 
   private selectCityMarker(city: ParkingMunicipio): void {
-    const point = this.cityPoint(city);
-    if (!point) return;
+    if (!this.cityPoint(city)) return;
     this.geolocation.pause();
     this.locationSettings.browseContract(city.contractId);
     this.showCity(city);
-    if (this.leafletMap) this.leafletMap.setView(point, CITY_ZOOM);
-    else {
+    this.frameCity(city);
+  }
+
+  private frameCity(city: ParkingMunicipio): void {
+    const point = this.cityPoint(city);
+    const { bounds } = city;
+    if (bounds && this.leafletMap) {
+      const area = L.latLngBounds([bounds.south, bounds.west], [bounds.north, bounds.east]);
+      const zoom = this.leafletMap.getBoundsZoom(area, false, L.point(CITY_PADDING * 2, CITY_PADDING * 2));
+      this.leafletMap.setView(area.getCenter(), Math.max(zoom, ZONES_ZOOM));
+    } else if (bounds) {
+      this.googleMap?.fitBounds(bounds, CITY_PADDING);
+    } else if (point && this.leafletMap) {
+      this.leafletMap.setView(point, CITY_ZOOM);
+    } else if (point) {
       this.googleMap?.setCenter({ lat: point[0], lng: point[1] });
       this.googleMap?.setZoom(CITY_ZOOM);
     }
