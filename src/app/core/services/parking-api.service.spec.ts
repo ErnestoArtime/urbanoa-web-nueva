@@ -432,11 +432,9 @@ describe('ParkingApiService', () => {
     );
     const service = serviceWith(api);
 
-    await service.mapStretches(3, '');
     await service.sectors({ contractId: 3, streetId: 2601, latitude: 43.28, longitude: -2.16 });
 
-    expect(api.post.calls.argsFor(0)).toEqual(['OPSWebServicesUrbAPI/QueryMapStretchesAPI', { contractId: 3, version: '0' }]);
-    expect(api.post.calls.argsFor(1)).toEqual([
+    expect(api.post.calls.argsFor(0)).toEqual([
       'OPSWebServicesUrbAPI/QuerySectorsAPI',
       { contractId: 3, streetId: 2601, latitude: 43.28, longitude: -2.16 },
     ]);

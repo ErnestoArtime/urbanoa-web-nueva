@@ -5,6 +5,7 @@ import { CitiesService, ParkingMunicipio } from '../../../core/services/cities.s
 import { GoogleMapsLoaderService } from '../../../core/services/google-maps-loader.service';
 import { LocalityService } from '../../../core/services/locality.service';
 import { LocationSettingsService } from '../../../core/services/location-settings.service';
+import { MapStretchesService } from '../../../core/services/map-stretches.service';
 import { ParkingApiService } from '../../../core/services/parking-api.service';
 import { ParkingSessionService } from '../../../core/services/parking-session.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -246,7 +247,7 @@ describe('ParkingMapComponent', () => {
   it('follows the municipality under the map center, as the APK does', () => {
     const arrasate = { id: 'arrasate', contractId: 61, nombre: 'Arrasate' } as ParkingMunicipio;
     const zarautz = { id: 'zarautz', contractId: 3, nombre: 'Zarautz' } as ParkingMunicipio;
-    const mapStretches = jasmine.createSpy('mapStretches').and.returnValue(new Promise(() => undefined));
+    const load = jasmine.createSpy('load').and.returnValue(new Promise(() => undefined));
     const cityAt = jasmine.createSpy('cityAt').and.returnValues(zarautz, undefined);
     const browseContract = jasmine.createSpy('browseContract');
     TestBed.resetTestingModule();
@@ -255,7 +256,8 @@ describe('ParkingMapComponent', () => {
         provideZonelessChangeDetection(),
         ParkingFlowStore,
         MapGeolocationService,
-        { provide: ParkingApiService, useValue: { mapStretches } },
+        { provide: ParkingApiService, useValue: {} },
+        { provide: MapStretchesService, useValue: { cached: () => '', load } },
         { provide: VehicleService, useValue: { vehicles: signal([]), source: signal<'idle' | 'remote'>('remote') } },
         { provide: LocationSettingsService, useValue: { settings: signal({}), browsedContractId: () => 61, browseContract } },
         { provide: TranslationService, useValue: { currentLang$: () => 'es', translateLabel: (value?: string) => value ?? '' } },
@@ -276,7 +278,7 @@ describe('ParkingMapComponent', () => {
     component.handleMapMoveEnd();
 
     expect(component.selected.nombre).toBe('Zarautz');
-    expect(mapStretches).toHaveBeenCalledOnceWith(3);
+    expect(load).toHaveBeenCalledOnceWith(3);
     expect(browseContract).toHaveBeenCalledOnceWith(3);
   });
 

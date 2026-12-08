@@ -4,8 +4,10 @@ import { OpsApiClient } from '../api/ops-api-client.service';
 import { DataResult } from '../api/ops-api.types';
 import { OPS_ENDPOINTS } from '../api/ops-endpoints';
 import { distanceMeters, GeoPoint } from '../utils/distance';
+import { MapStretchesService } from './map-stretches.service';
 
 const NEARBY_CITY_METERS = 2_000;
+export const CITIES_STORAGE_KEY = 'urbanoa-municipalities';
 
 interface ContractApiItem {
   contractId: number;
@@ -28,10 +30,6 @@ interface ContractsApiValue {
 
 interface StreetsApiValue {
   streetsFulllist?: { zone: number; zoneDesc: string }[] | null;
-}
-
-interface MapStretchesApiValue {
-  data?: string | null;
 }
 
 export interface ParkingZoneSummary {
@@ -71,27 +69,47 @@ export interface CityCoordinatesInput {
 @Injectable({ providedIn: 'root' })
 export class CitiesService {
   private readonly api = inject(OpsApiClient);
-  private readonly state = signal<ParkingMunicipio[]>([]);
+  private readonly stretches = inject(MapStretchesService);
+  private readonly state = signal<ParkingMunicipio[]>(this.restore());
+  private readonly listed = signal<ParkingMunicipio[]>([]);
+  private stale = this.state().length > 0;
+  private contractsRequest: Promise<ParkingMunicipio[]> | null = null;
   readonly cities = this.state.asReadonly();
   readonly failedContractIds = signal<number[]>([]);
   private loadPromise: Promise<DataResult<ParkingMunicipio[]>> | null = null;
 
   async getCities(force = false): Promise<DataResult<ParkingMunicipio[]>> {
-    if (!force && this.state().length && !this.failedContractIds().length) return { data: this.state(), source: 'remote' };
-    if (this.loadPromise) return this.loadPromise;
-    const pending = this.loadCities();
-    this.loadPromise = pending;
-    try {
-      return await pending;
-    } finally {
-      if (this.loadPromise === pending) this.loadPromise = null;
+    if (!force && this.state().length && !this.failedContractIds().length) {
+      if (this.stale) void this.fetchCities().catch(() => undefined);
+      return { data: this.state(), source: 'remote' };
     }
+    return this.fetchCities();
   }
 
-  private async loadCities(): Promise<DataResult<ParkingMunicipio[]>> {
+  previewCities(): Promise<ParkingMunicipio[]> {
+    void this.getCities().catch(() => undefined);
+    if (this.state().length) return Promise.resolve(this.selectableCities());
+    return this.contractsRequest!;
+  }
+
+  private fetchCities(): Promise<DataResult<ParkingMunicipio[]>> {
+    this.loadPromise ??= this.loadCities().finally(() => (this.loadPromise = null));
+    return this.loadPromise;
+  }
+
+  private async requestContracts(): Promise<ParkingMunicipio[]> {
     const value = await this.api.get<ContractsApiValue>(OPS_ENDPOINTS.parking.contracts);
     if (!Array.isArray(value.contractlist)) throw new Error('QueryContractsAPI no devolvió contractlist');
     const cities = value.contractlist.map((item) => this.toMunicipio(item));
+    this.listed.set(cities);
+    return cities;
+  }
+
+  private async loadCities(): Promise<DataResult<ParkingMunicipio[]>> {
+    this.contractsRequest = this.requestContracts();
+    const cities = await this.contractsRequest;
+    await new Promise((resolve) => setTimeout(resolve));
+    const previous = this.state();
     const results = await Promise.allSettled(
       cities.map(async (city) => {
         const zones = new Map<number, string>();
@@ -117,7 +135,11 @@ export class CitiesService {
         }
 
         // An unavailable catalogue must not be cached as a municipality without parking.
-        if (!zones.size && zoneLoadError) throw zoneLoadError;
+        if (!zones.size && zoneLoadError) {
+          const known = previous.find((item) => item.contractId === city.contractId);
+          if (known) return { ...city, zones: known.zones, zonas: known.zonas };
+          throw zoneLoadError;
+        }
         const zoneList = [...zones.entries()].map(([id, name]) => ({ id, name }));
         return { ...city, zones: zoneList, zonas: zoneList.length };
       }),
@@ -129,13 +151,15 @@ export class CitiesService {
       throw failure?.reason;
     }
     this.state.set(enriched);
+    this.stale = false;
+    if (!this.failedContractIds().length) this.persist(enriched);
     return { data: enriched, source: 'remote' };
   }
 
   contractIdFor(identifier: string): number {
     const numericId = Number(identifier);
     if (Number.isFinite(numericId)) return numericId;
-    return this.state().find((city) => city.id === identifier)?.contractId ?? 0;
+    return this.known().find((city) => city.id === identifier)?.contractId ?? 0;
   }
 
   knownContractIds(): number[] {
@@ -144,7 +168,7 @@ export class CitiesService {
 
   nameFor(input: CityCoordinatesInput): string {
     if (input.cityName?.trim()) return input.cityName.trim();
-    const city = this.state().find((item) => item.contractId === input.contractId);
+    const city = this.known().find((item) => item.contractId === input.contractId);
     if (city) return city.nombre;
     return '';
   }
@@ -170,7 +194,7 @@ export class CitiesService {
     if (this.validCoordinates(input.latitude, input.longitude)) {
       return { latitude: input.latitude!, longitude: input.longitude! };
     }
-    const city = this.state().find(
+    const city = this.known().find(
       (item) =>
         item.contractId === input.contractId ||
         item.contractId === input.cityId ||
@@ -180,6 +204,27 @@ export class CitiesService {
       return { latitude: city.latitude, longitude: city.longitude };
     }
     return null;
+  }
+
+  private known(): ParkingMunicipio[] {
+    return this.state().length ? this.state() : this.listed();
+  }
+
+  private restore(): ParkingMunicipio[] {
+    try {
+      const stored: unknown = JSON.parse(localStorage.getItem(CITIES_STORAGE_KEY) ?? '[]');
+      return Array.isArray(stored) ? stored.filter((city) => city?.contractId > 0 && Array.isArray(city.zones)) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private persist(cities: ParkingMunicipio[]): void {
+    try {
+      localStorage.setItem(CITIES_STORAGE_KEY, JSON.stringify(cities));
+    } catch {
+      return;
+    }
   }
 
   private toMunicipio(item: ContractApiItem): ParkingMunicipio {
@@ -222,11 +267,7 @@ export class CitiesService {
   }
 
   private async getZonesFromMap(contractId: number): Promise<ParkingZoneSummary[]> {
-    const response = await this.api.post<MapStretchesApiValue>(OPS_ENDPOINTS.parking.mapStretches, {
-      contractId,
-      version: '0',
-    });
-    const kml = response.data?.trim();
+    const kml = await this.stretches.load(contractId);
     if (!kml) return [];
 
     const xml = new DOMParser().parseFromString(kml, 'application/xml');

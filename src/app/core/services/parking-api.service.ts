@@ -334,11 +334,6 @@ export class ParkingApiService {
     };
   }
 
-  async mapStretches(contractId: number, version = '0'): Promise<{ version: string; data: string }> {
-    const requestedVersion = version.trim() || '0';
-    return this.api.post(OPS_ENDPOINTS.parking.mapStretches, { contractId, version: requestedVersion });
-  }
-
   private opsLanguage(): 'es' | 'eu' | 'fr' | 'en' {
     const language = this.translation.currentLang$();
     return language === 'uk' ? 'en' : language;

@@ -1,9 +1,42 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { OpsApiClient } from '../api/ops-api-client.service';
-import { CitiesService, ParkingMunicipio } from './cities.service';
+import { CITIES_STORAGE_KEY, CitiesService, ParkingMunicipio } from './cities.service';
+import { MAP_STRETCHES_STORAGE_PREFIX } from './map-stretches.service';
 
 describe('CitiesService', () => {
+  const clearStorage = () => {
+    localStorage.removeItem(CITIES_STORAGE_KEY);
+    for (const contractId of [1, 3]) localStorage.removeItem(MAP_STRETCHES_STORAGE_PREFIX + contractId);
+  };
+  beforeEach(clearStorage);
+  afterEach(clearStorage);
+
+  it('lists the municipalities before checking their zones, so the map can be drawn', async () => {
+    const api = jasmine.createSpyObj<OpsApiClient>('OpsApiClient', ['get', 'post']);
+    api.get.and.resolveTo({ contractlist: [{ contractId: 3, description1: 'Zarautz' }] });
+    api.post.and.returnValue(new Promise<never>(() => undefined));
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), { provide: OpsApiClient, useValue: api }] });
+    const service = TestBed.inject(CitiesService);
+
+    const preview = await service.previewCities();
+
+    expect(preview.map((city) => city.id)).toEqual(['zarautz']);
+    expect(service.contractIdFor('zarautz')).toBe(3);
+  });
+
+  it('answers with the stored municipalities and refreshes them in the background', async () => {
+    localStorage.setItem(CITIES_STORAGE_KEY, JSON.stringify([{ id: 'zarautz', contractId: 3, zones: [{ id: 7, name: 'AZUL' }] }]));
+    const api = jasmine.createSpyObj<OpsApiClient>('OpsApiClient', ['get', 'post']);
+    api.get.and.returnValue(new Promise<never>(() => undefined));
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), { provide: OpsApiClient, useValue: api }] });
+
+    const preview = await TestBed.inject(CitiesService).previewCities();
+
+    expect(preview.map((city) => city.id)).toEqual(['zarautz']);
+    expect(api.get).toHaveBeenCalledTimes(1);
+  });
+
   it('does not cache failed zone loads as municipalities with no parking', async () => {
     const api = jasmine.createSpyObj<OpsApiClient>('OpsApiClient', ['get', 'post']);
     api.get.and.resolveTo({ contractlist: [{ contractId: 3, description1: 'Zarautz' }] });
