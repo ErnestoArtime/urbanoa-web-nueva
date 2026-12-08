@@ -27,7 +27,7 @@
     color: contrast-color(var(--ticket-zone-color));
   }
 }
-.ticket-option-information .ticket-zone-header {
+.ticket-zone-header.ticket-zone-header-unavailable {
   background: var(--color-parking-unavailable);
   color: var(--color-on-primary);
 }

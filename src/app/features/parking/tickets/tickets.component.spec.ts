@@ -43,11 +43,32 @@ describe('ParkingTicketsComponent', () => {
     const card = (fixture.nativeElement as HTMLElement).querySelector('.ticket-option-information')!;
     expect(card.querySelector('h2')?.textContent?.trim()).toBe('Zona 2 · Z2 Azul');
     const header = getComputedStyle(card.querySelector('.ticket-zone-header')!);
-    expect(header.backgroundColor).toBe('rgb(114, 120, 116)');
+    expect(header.backgroundColor).toBe('rgb(30, 136, 229)');
     expect(card.querySelector('.ticket-behavior p')?.textContent?.trim()).toBe(notice);
     expect(card.querySelector('.ticket-behavior app-icon')).not.toBeNull();
     expect(card.querySelector('.ticket-meta, .ticket-action')).toBeNull();
   });
+
+  for (const sectorColor of ['ffffff', '']) {
+    it(`greys the header of a no-parking notice whose sector color is "${sectorColor}"`, async () => {
+      TestBed.configureTestingModule({
+        imports: [ParkingTicketsComponent],
+        providers: [
+          provideZonelessChangeDetection(),
+          provideRouter([]),
+          { provide: TranslationService, useValue: { translate: (key: string) => key, currentLang$: () => 'es' } },
+          {
+            provide: ParkingApiService,
+            useValue: { tickets: async () => ({ data: [{ id: '0', sectorColor }] }), serverNow: () => new Date(), opsDate: () => '' },
+          },
+        ],
+      });
+      const fixture = TestBed.createComponent(ParkingTicketsComponent);
+      await fixture.whenStable();
+      const header = (fixture.nativeElement as HTMLElement).querySelector('.ticket-zone-header')!;
+      expect(getComputedStyle(header).backgroundColor).toBe('rgb(114, 120, 116)');
+    });
+  }
 
   it('renders each tariff with its own area, details and permitted action', async () => {
     const common = { id: '7', name: 'Rotación', desc: 'Aviso', price: '1,20 €', schedule: '9–20', maxTime: '2 h' };

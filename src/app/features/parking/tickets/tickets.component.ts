@@ -43,6 +43,7 @@ import { joinParts } from '../../../shared/utils/join-parts';
           >
             <div
               class="ticket-zone-header"
+              [class.ticket-zone-header-unavailable]="isUnavailable(tariff)"
               [appRuntimeStyle]="{
                 '--ticket-zone-color': normalizeSectorColor(tariff.sectorColor || query().sectorColor) || 'var(--color-parking-fallback)',
               }"
@@ -165,6 +166,11 @@ export class ParkingTicketsComponent implements OnInit {
       void this.loadTariffs();
     }
   });
+
+  isUnavailable(tariff: ParkingTicketOption): boolean {
+    const color = normalizeSectorColor(tariff.sectorColor || this.query().sectorColor);
+    return tariff.id === '0' && (!color || /^#(fff|ffffff([0-9a-f]{2})?)$/i.test(color));
+  }
 
   goBack(): void {
     void this.router.navigate([this.backRoute()], { queryParams: this.backParams() });
