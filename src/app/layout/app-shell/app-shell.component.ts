@@ -167,8 +167,8 @@ export class AppShellComponent {
     if (!sessionToken || !this.isAppRoute()) return;
     await Promise.allSettled([
       this.operationsService.load(undefined, undefined, undefined, { reuseRecent: true }),
-      this.vehicleService.load(),
-      this.userService.load(),
+      this.vehicleService.load({ reuseRecent: true }),
+      this.userService.load({ reuseRecent: true }),
     ]);
     if (this.opsSession.token() !== sessionToken || !this.isAppRoute()) return;
     const currentPath = this.router.url.split(/[?#]/, 1)[0].replace(/\/+$/, '');

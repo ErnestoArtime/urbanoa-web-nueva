@@ -17,7 +17,7 @@ import { formatParkingDuration } from '../utils/parking-duration';
 
 const ENDED_PARKINGS_SESSION_KEY = 'urbanoa.operations.ended';
 const ENDED_PARKING_TTL_MS = 60 * 60 * 1000;
-const OPERATIONS_READ_REUSE_MS = 5000;
+const OPERATIONS_READ_REUSE_MS = 30_000;
 
 interface OperationResponseDto {
   contractId?: number;
@@ -127,6 +127,7 @@ export class OperationsService {
   private lastLoadParameters: [string?, string?, number[]?] = [];
   private generation = 0;
   private historyRange: { from: string; to: string } | null = null;
+  private historyInFlight: { key: string; promise: Promise<void> } | null = null;
   private historyRevision = 0;
   private requestedLoadKey: string | null = null;
   private lastSuccessfulLoad: { key: string; at: number } | null = null;
@@ -140,6 +141,7 @@ export class OperationsService {
     this.generation++;
     this.historyRevision++;
     this.historyRange = null;
+    this.historyInFlight = null;
     this._historyOperations.set(null);
     this._historyStatus.set('idle');
     this._historyError.set(null);
@@ -287,7 +289,20 @@ export class OperationsService {
     }
   }
 
-  async loadHistory(dateStart: string, dateEnd: string, { refresh = false } = {}): Promise<void> {
+  loadHistory(dateStart: string, dateEnd: string, options: { refresh?: boolean } = {}): Promise<void> {
+    const key = `${dateStart}|${dateEnd}`;
+    if (this.historyInFlight?.key === key) return this.historyInFlight.promise;
+    const pending: { key: string; promise: Promise<void> } = {
+      key,
+      promise: this.loadHistoryRemote(dateStart, dateEnd, options).finally(() => {
+        if (this.historyInFlight === pending) this.historyInFlight = null;
+      }),
+    };
+    this.historyInFlight = pending;
+    return pending.promise;
+  }
+
+  private async loadHistoryRemote(dateStart: string, dateEnd: string, { refresh = false } = {}): Promise<void> {
     const keepResults =
       refresh && this._historyStatus() === 'ready' && this.historyRange?.from === dateStart && this.historyRange.to === dateEnd;
     this.historyRange = { from: dateStart, to: dateEnd };
@@ -334,6 +349,7 @@ export class OperationsService {
   clearHistory(): void {
     this.historyRevision++;
     this.historyRange = null;
+    this.historyInFlight = null;
     this._historyOperations.set(null);
     this._historyStatus.set('idle');
     this._historyError.set(null);
@@ -349,11 +365,15 @@ export class OperationsService {
     return this.getOperationById(id);
   }
 
-  async loadParkingStatuses(vehicles: readonly { id: string; plate: string }[], contractId?: number): Promise<void> {
+  async loadParkingStatuses(
+    vehicles: readonly { id: string; plate: string }[],
+    contractId?: number,
+    options: { reuseRecent?: boolean } = {},
+  ): Promise<void> {
     const generation = this.generation;
     this.beginActiveLoading();
     try {
-      await this.load();
+      await this.load(undefined, undefined, undefined, options);
       if (generation !== this.generation) return;
       this.syncActiveParkingsFromOperations(vehicles, contractId);
     } finally {

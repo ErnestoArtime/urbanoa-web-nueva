@@ -156,8 +156,8 @@ export class AccountShellComponent implements OnInit {
   readonly isPaymentMethodsRoute = () => this.url().startsWith('/app/account/payment-methods');
 
   ngOnInit(): void {
-    void this.userService.load();
-    if (!this.walletService.loading()) void this.walletService.load({ balanceOnly: true });
+    void this.userService.load({ reuseRecent: true });
+    if (!this.walletService.loading()) void this.walletService.load({ balanceOnly: true, reuseRecent: true });
   }
 
   readonly itemGroupLabel = (index: number) => {

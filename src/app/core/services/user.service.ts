@@ -4,6 +4,7 @@ import { OpsApiError } from '../api/ops-api.types';
 import { OPS_APP_VERSION, OPS_OPERATING_SYSTEM } from '../api/ops-client.constants';
 import { OPS_ENDPOINTS } from '../api/ops-endpoints';
 import { OpsSessionService } from '../api/ops-session.service';
+import { RecentLoad } from '../utils/recent-load';
 
 export interface UserAddress {
   street: string;
@@ -90,6 +91,8 @@ export class UserService {
   private remoteProfile: UserApiPayload | null = null;
   private generation = 0;
   private loadRevision = 0;
+  private readonly recent = new RecentLoad();
+  private loadPromise: Promise<UserData> | null = null;
 
   constructor() {
     const unsubscribe = this.session.onChange?.(() => this.reset());
@@ -99,6 +102,8 @@ export class UserService {
   reset(): void {
     this.generation++;
     this.loadRevision++;
+    this.loadPromise = null;
+    this.recent.clear();
     this.remoteProfile = null;
     this.state.set({ ...this.emptyUser, address: emptyAddress() });
     this.sourceState.set('idle');
@@ -109,7 +114,17 @@ export class UserService {
   readonly source = this.sourceState.asReadonly();
   readonly lastError = this.errorState.asReadonly();
 
-  async load(): Promise<UserData> {
+  load(options: { reuseRecent?: boolean } = {}): Promise<UserData> {
+    if (options.reuseRecent && this.sourceState() === 'remote' && this.recent.fresh()) return Promise.resolve(this.state());
+    if (options.reuseRecent && this.loadPromise) return this.loadPromise;
+    const pending = this.loadRemote().finally(() => {
+      if (this.loadPromise === pending) this.loadPromise = null;
+    });
+    this.loadPromise = pending;
+    return pending;
+  }
+
+  private async loadRemote(): Promise<UserData> {
     const generation = this.generation;
     const revision = ++this.loadRevision;
     const token = this.session.token();
@@ -126,6 +141,7 @@ export class UserService {
       this.state.set(this.fromApi(value, this.state()));
       this.sourceState.set('remote');
       this.errorState.set(null);
+      this.recent.mark();
       return this.state();
     } catch (error) {
       if (generation !== this.generation || revision !== this.loadRevision) return this.state();

@@ -216,19 +216,19 @@ export class VehiclesLayoutComponent implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
-    await this.retry();
+    await this.retry(true);
   }
 
-  async retry(): Promise<void> {
+  async retry(reuseRecent = false): Promise<void> {
     this.loadFailure.set(null);
     this.loadingVehicles.set(true);
     try {
-      await this.vehicleService.load();
+      await this.vehicleService.load({ reuseRecent });
       if (this.vehicleService.source() === 'error') this.loadFailure.set({ error: this.vehicleService.lastError?.() });
     } finally {
       this.loadingVehicles.set(false);
     }
-    await this.parkingSessionService.loadParkingStatuses(this.vehicles());
+    await this.parkingSessionService.loadParkingStatuses(this.vehicles(), undefined, { reuseRecent });
   }
 
   isVehicleParked(vehicle: Vehicle): boolean {

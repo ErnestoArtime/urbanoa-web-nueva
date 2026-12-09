@@ -134,7 +134,7 @@ export class PaymentAddComponent implements OnInit, OnDestroy {
     this.success.set(false);
     this.formHtml.set(null);
     try {
-      await this.wallet.load();
+      await this.wallet.load({ reuseRecent: true });
       if (this.destroyed || revision !== this.requestRevision) return;
       if (this.wallet.source() !== 'remote') throw new Error('Card catalogue unavailable');
       this.baselineCardIds = new Set(this.wallet.cards().map((card) => card.id));

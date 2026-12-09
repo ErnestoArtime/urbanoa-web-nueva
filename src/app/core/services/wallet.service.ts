@@ -6,6 +6,7 @@ import { OPS_ENDPOINTS } from '../api/ops-endpoints';
 import { OpsSessionService } from '../api/ops-session.service';
 import { generateUuid } from '../utils/generate-uuid';
 import { isCardUsable } from '../utils/card-expiry';
+import { RecentLoad } from '../utils/recent-load';
 
 export interface MainCard {
   id: string;
@@ -79,6 +80,10 @@ const LEGACY_DESCRIPTION_KEYS: Record<string, string> = {
 @Injectable({ providedIn: 'root' })
 export class WalletService {
   private loadRevision = 0;
+  private readonly recent = new RecentLoad();
+  private recentFull = false;
+  private inFlight: { full: boolean; promise: Promise<void> } | null = null;
+  private formRequest: Promise<string | null> | null = null;
   readonly source = signal<'idle' | 'remote' | 'error'>('idle');
   readonly loading = signal(false);
   readonly lastError = signal<string | null>(null);
@@ -104,7 +109,12 @@ export class WalletService {
     return this.defaultCard() ?? { id: '', brand: '', last4: '', expiryDate: '', cardholderName: '' };
   }
 
-  async loadPaymentMethodForm(): Promise<string | null> {
+  loadPaymentMethodForm(): Promise<string | null> {
+    this.formRequest ??= this.requestPaymentMethodForm().finally(() => (this.formRequest = null));
+    return this.formRequest;
+  }
+
+  private async requestPaymentMethodForm(): Promise<string | null> {
     const token = this.session.token();
     if (!token) return null;
     try {
@@ -121,7 +131,21 @@ export class WalletService {
     }
   }
 
-  async load(options: { balanceOnly?: boolean } = {}): Promise<void> {
+  load(options: { balanceOnly?: boolean; reuseRecent?: boolean } = {}): Promise<void> {
+    const full = !options.balanceOnly;
+    if (options.reuseRecent && this.source() === 'remote' && this.recent.fresh() && (this.recentFull || !full)) return Promise.resolve();
+    if (options.reuseRecent && this.inFlight && (this.inFlight.full || !full)) return this.inFlight.promise;
+    const pending: { full: boolean; promise: Promise<void> } = {
+      full,
+      promise: this.loadRemote(options).finally(() => {
+        if (this.inFlight === pending) this.inFlight = null;
+      }),
+    };
+    this.inFlight = pending;
+    return pending.promise;
+  }
+
+  private async loadRemote(options: { balanceOnly?: boolean }): Promise<void> {
     const revision = ++this.loadRevision;
     const token = this.session?.token();
     if (!token) {
@@ -172,6 +196,10 @@ export class WalletService {
         this.source.set('remote');
         this.responseError.set(failure);
         this.lastError.set(failure instanceof Error ? failure.message : null);
+        if (!failure) {
+          this.recent.mark();
+          this.recentFull = !options.balanceOnly;
+        }
       }
     } catch (error) {
       if (this.session.token() === token && revision === this.loadRevision) this.useError(error);
@@ -445,6 +473,8 @@ export class WalletService {
   }
 
   private invalidateLoad(): void {
+    this.recent.clear();
+    this.inFlight = null;
     this.loadRevision++;
     this.loading.set(false);
   }

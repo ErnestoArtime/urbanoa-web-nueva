@@ -247,7 +247,7 @@ export class AccountMenuComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    if (!this.walletService.loading()) void this.walletService.load();
+    if (!this.walletService.loading()) void this.walletService.load({ reuseRecent: true });
   }
 
   readonly selectedLabel = () => {

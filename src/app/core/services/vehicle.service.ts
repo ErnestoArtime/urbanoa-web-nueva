@@ -5,6 +5,7 @@ import { OpsApiError } from '../api/ops-api.types';
 import { OPS_ENDPOINTS } from '../api/ops-endpoints';
 import { OpsSessionService } from '../api/ops-session.service';
 import { normalizePlate } from '../../shared/utils/plate-validation';
+import { RecentLoad } from '../utils/recent-load';
 
 interface PlateApiItem {
   plate: string;
@@ -27,6 +28,7 @@ export class VehicleService {
   private readonly sourceState = signal<'idle' | 'remote' | 'error'>('idle');
   private readonly errorState = signal<OpsApiError | null>(null);
   private loadPromise: Promise<void> | null = null;
+  private readonly recent = new RecentLoad();
 
   readonly vehicles = this.state.asReadonly();
   readonly source = this.sourceState.asReadonly();
@@ -43,7 +45,8 @@ export class VehicleService {
     inject(DestroyRef).onDestroy(() => unsubscribe?.());
   }
 
-  async load(): Promise<void> {
+  async load(options: { reuseRecent?: boolean } = {}): Promise<void> {
+    if (options.reuseRecent && this.sourceState() === 'remote' && this.recent.fresh()) return;
     if (this.loadPromise) return this.loadPromise;
     const pending = this.loadRemote();
     this.loadPromise = pending;
@@ -81,6 +84,7 @@ export class VehicleService {
       }
       this.sourceState.set('remote');
       this.errorState.set(null);
+      this.recent.mark();
     } catch (error) {
       if (this.session.token() !== token || revision !== this.loadRevision) return;
       this.useError(error, OPS_ENDPOINTS.user.plates);
@@ -247,6 +251,7 @@ export class VehicleService {
   }
 
   private invalidateLoad(): void {
+    this.recent.clear();
     this.loadRevision++;
     this.loadPromise = null;
   }

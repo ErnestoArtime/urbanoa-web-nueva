@@ -381,4 +381,16 @@ describe('VehicleService', () => {
     expect(result.source).toBe('error');
     expect(service.vehicles()).toEqual([]);
   });
+
+  it('skips the plates request when they were loaded recently and reuse is requested', async () => {
+    const api = jasmine.createSpyObj<OpsApiClient>('OpsApiClient', ['get', 'getOrNull', 'post']);
+    api.getOrNull.and.resolveTo({ plates: [{ plate: '1234ABC', favorite: true }] });
+    const service = serviceWith(api);
+    TestBed.inject(OpsSessionService).setToken('token');
+    await service.load();
+    await service.load({ reuseRecent: true });
+    expect(api.getOrNull).toHaveBeenCalledTimes(1);
+    await service.load();
+    expect(api.getOrNull).toHaveBeenCalledTimes(2);
+  });
 });

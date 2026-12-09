@@ -544,7 +544,7 @@ describe('OperationsService stored data migration', () => {
     expect(api.post).toHaveBeenCalledTimes(1);
     await service.load();
     expect(api.post).toHaveBeenCalledTimes(2);
-    now += 5000;
+    now += 30_000;
     await passive();
     expect(api.post).toHaveBeenCalledTimes(3);
     service.reset();

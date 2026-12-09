@@ -37,9 +37,9 @@ export class DashboardApiService {
     if (!sessionToken) return;
     await Promise.allSettled([
       this.operations.load(undefined, undefined, undefined, { reuseRecent: true }),
-      this.vehiclesService.load(),
-      this.wallet.load(),
-      this.userService.load(),
+      this.vehiclesService.load({ reuseRecent: true }),
+      this.wallet.load({ reuseRecent: true }),
+      this.userService.load({ reuseRecent: true }),
     ]);
     if (this.opsSession.token() !== sessionToken) return;
     const coreRemote =

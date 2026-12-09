@@ -144,4 +144,17 @@ describe('UserService', () => {
     expect(service.user().name).toBe('Ane');
     expect(service.lastError()).toBeTruthy();
   });
+
+  it('shares simultaneous reusable loads and keeps forced loads fresh', async () => {
+    const api = jasmine.createSpyObj<OpsApiClient>('OpsApiClient', ['get', 'post']);
+    api.get.and.resolveTo({ names: 'Ane', email: 'ane@example.com' });
+    const service = serviceWith(api);
+    TestBed.inject(OpsSessionService).setToken('token');
+    await Promise.all([service.load({ reuseRecent: true }), service.load({ reuseRecent: true })]);
+    expect(api.get).toHaveBeenCalledTimes(1);
+    await service.load({ reuseRecent: true });
+    expect(api.get).toHaveBeenCalledTimes(1);
+    await service.load();
+    expect(api.get).toHaveBeenCalledTimes(2);
+  });
 });

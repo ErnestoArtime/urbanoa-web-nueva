@@ -337,4 +337,32 @@ describe('WalletService', () => {
     expect((await service.recharge(5, '3')).success).toBeFalse();
     expect(api.post).not.toHaveBeenCalled();
   });
+
+  it('shares simultaneous reusable loads and keeps forced loads fresh', async () => {
+    const api = jasmine.createSpyObj<OpsApiClient>('OpsApiClient', ['get', 'post']);
+    api.get.and.callFake(
+      (endpoint: string) => Promise.resolve(endpoint === OPS_ENDPOINTS.wallet.credit ? 1250 : { payMethods: [] }) as Promise<never>,
+    );
+    const service = serviceWith(api);
+    TestBed.inject(OpsSessionService).setToken('token');
+    await Promise.all([service.load({ reuseRecent: true }), service.load({ balanceOnly: true, reuseRecent: true })]);
+    expect(api.get).toHaveBeenCalledTimes(2);
+    await service.load({ reuseRecent: true });
+    await service.load({ balanceOnly: true, reuseRecent: true });
+    expect(api.get).toHaveBeenCalledTimes(2);
+    await service.load();
+    expect(api.get).toHaveBeenCalledTimes(4);
+  });
+
+  it('does not reuse a balance-only load when the cards are requested', async () => {
+    const api = jasmine.createSpyObj<OpsApiClient>('OpsApiClient', ['get', 'post']);
+    api.get.and.callFake(
+      (endpoint: string) => Promise.resolve(endpoint === OPS_ENDPOINTS.wallet.credit ? 1250 : { payMethods: [] }) as Promise<never>,
+    );
+    const service = serviceWith(api);
+    TestBed.inject(OpsSessionService).setToken('token');
+    await service.load({ balanceOnly: true });
+    await service.load({ reuseRecent: true });
+    expect(api.get).toHaveBeenCalledWith(OPS_ENDPOINTS.wallet.paymentMethods, jasmine.anything());
+  });
 });

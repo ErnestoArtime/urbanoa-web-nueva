@@ -309,6 +309,7 @@ export class OperationsLayoutComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => this.operationsService.clearHistory());
     const today = new Date();
     const from = new Date(today);
     from.setDate(1);
@@ -378,7 +379,7 @@ export class OperationsLayoutComponent implements OnInit {
   private async reload(): Promise<void> {
     await Promise.allSettled([
       this.operationsService.load(undefined, undefined, undefined, { reuseRecent: true }),
-      this.vehicleService.load(),
+      this.vehicleService.load({ reuseRecent: true }),
     ]);
     await this.operationsService.loadDashboardParkingStatuses(this.vehicleService.vehicles());
   }

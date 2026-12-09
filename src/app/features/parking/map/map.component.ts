@@ -330,7 +330,7 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
   }
 
   async ngAfterViewInit(): Promise<void> {
-    const vehiclesRequest = this.vehicleService.load();
+    const vehiclesRequest = this.vehicleService.load({ reuseRecent: true });
     vehiclesRequest.catch(() => undefined);
     try {
       const selectableCities = await this.citiesService.previewCities();
@@ -380,7 +380,7 @@ export class ParkingMapComponent implements AfterViewInit, OnDestroy {
       );
       const vehicle = this.selectedVehicle();
       if (vehicle) this.store.startNewParking(vehicle.id, vehicle.plate);
-      await this.parkingSessionService.loadParkingStatuses(this.vehicles());
+      await this.parkingSessionService.loadParkingStatuses(this.vehicles(), undefined, { reuseRecent: true });
     } catch (error) {
       if (!this.destroyed) {
         this.mapResponseError.set(error);
