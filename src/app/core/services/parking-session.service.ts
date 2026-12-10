@@ -26,6 +26,7 @@ export class ParkingSessionService {
   readonly hasActiveParkings = this.operationsService.hasActiveParkings;
   readonly activeSource = this.operationsService.activeSource;
   readonly unparkError = signal<string | null>(null);
+  readonly refreshedUnparkQuote = signal<UnparkingQuoteResult | null>(null);
 
   async quoteUnparking(parkingId: string): Promise<UnparkingQuoteResult> {
     const parking = this.operationsService.getActiveParking(parkingId);
@@ -42,6 +43,7 @@ export class ParkingSessionService {
 
   async leaveParking(parkingId: string, preparedQuote?: UnparkingQuoteResult): Promise<boolean> {
     this.unparkError.set(null);
+    this.refreshedUnparkQuote.set(null);
     const parking = this.operationsService.getActiveParking(parkingId);
     if (!parking?.contractId || parking.refundable !== 2) {
       this.unparkError.set('No se encontró el aparcamiento activo.');
@@ -71,6 +73,7 @@ export class ParkingSessionService {
     if (this.session.token() !== token) return false;
     if (!result.success) {
       if (!isPaymentOutcomeUnknown(result.error)) this.operationsService.restoreActiveParking(parking);
+      if (await this.refreshChangedQuote(parking.id, preparedQuote, result.error, token)) return false;
       this.unparkError.set(apiErrorMessage(result.error, this.translations));
       return false;
     }
@@ -87,6 +90,19 @@ export class ParkingSessionService {
     void this.walletService.load({ balanceOnly: true }).catch(() => undefined);
     const storedTicket = this.matchingStoredTicket(parking);
     if (storedTicket && storedTicket.ticketId === input.ticketId) this.ticketStore.clearByPlate(parking.plate);
+    return true;
+  }
+
+  private async refreshChangedQuote(
+    parkingId: string,
+    previous: UnparkingQuoteResult | undefined,
+    error: unknown,
+    token: string | null,
+  ): Promise<boolean> {
+    if (!previous || isPaymentOutcomeUnknown(error)) return false;
+    const fresh = await this.quoteUnparking(parkingId).catch(() => null);
+    if (this.session.token() !== token || !fresh?.success || fresh.quantity === previous.quantity) return false;
+    this.refreshedUnparkQuote.set(fresh);
     return true;
   }
 

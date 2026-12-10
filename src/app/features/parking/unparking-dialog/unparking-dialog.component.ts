@@ -79,14 +79,18 @@ export class UnparkingDialogComponent {
     const request = this.pending();
     if (!request || this.submitting()) return;
     this.submitting.set(true);
+    let next: { parkingId: string; quote: UnparkingQuoteResult } | null = null;
     try {
       if (await this.session.leaveParking(request.parkingId, request.quote)) {
         this.refund.set(request.quote.refundAmount ?? 0);
+      } else {
+        const refreshed = this.session.refreshedUnparkQuote();
+        if (refreshed) next = { parkingId: request.parkingId, quote: refreshed };
       }
     } catch (error) {
       this.errorMessage.set(apiErrorMessage(error, this.translations, {}, 'dashboard.unparkError'));
     } finally {
-      this.pending.set(null);
+      this.pending.set(next);
       this.submitting.set(false);
     }
   }

@@ -309,4 +309,51 @@ describe('Unparking error message priority', () => {
     expect(unpark).toHaveBeenCalledTimes(2);
     sessionStorage.clear();
   });
+
+  describe('rejected confirmation after the amount changed', () => {
+    const parking = { id: 'p', plate: '1234 ABC', contractId: 3, tariffId: 7, refundable: 2 };
+    const rejection = new OpsApiError('backend', 'ConfirmUnparkingAPI', 'rejected', 200, {
+      code: -5,
+      message_ES: 'La cantidad recibida no corresponde a la cantidad calculada previamente',
+    } as never);
+
+    function setup(freshQuantity: number) {
+      const parkingApi = {
+        unpark: jasmine.createSpy().and.resolveTo({ success: false, source: 'remote', error: rejection }),
+        queryUnparking: jasmine
+          .createSpy()
+          .and.resolveTo({ success: true, source: 'remote', refundAmount: freshQuantity / 100, quantity: freshQuantity }),
+      };
+      const operations = { getActiveParking: () => parking, restoreActiveParking: jasmine.createSpy() };
+      TestBed.configureTestingModule({
+        providers: [
+          provideZonelessChangeDetection(),
+          provideHttpClient(),
+          { provide: ParkingApiService, useValue: parkingApi },
+          { provide: OperationsService, useValue: operations },
+          { provide: WalletService, useValue: {} },
+        ],
+      });
+      TestBed.inject(OpsSessionService).setToken('test');
+      return { service: TestBed.inject(ParkingSessionService), parkingApi };
+    }
+
+    const previous = { success: true as const, source: 'remote' as const, refundAmount: 2.5, quantity: 250 };
+
+    it('offers the recalculated quote instead of an error', async () => {
+      const { service, parkingApi } = setup(248);
+      const result = await service.leaveParking('p', previous);
+      expect(result).toBeFalse();
+      expect(parkingApi.queryUnparking).toHaveBeenCalledTimes(1);
+      expect(service.refreshedUnparkQuote()?.quantity).toBe(248);
+      expect(service.unparkError()).toBeNull();
+    });
+
+    it('keeps the backend error when the amount is the same', async () => {
+      const { service } = setup(250);
+      await service.leaveParking('p', previous);
+      expect(service.refreshedUnparkQuote()).toBeNull();
+      expect(service.unparkError()).toContain('cantidad recibida');
+    });
+  });
 });
