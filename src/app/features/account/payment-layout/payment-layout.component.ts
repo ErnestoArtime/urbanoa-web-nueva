@@ -8,7 +8,7 @@ import { EuroPipe } from '../../../shared/pipes/euro.pipe';
 import { PaymentAddComponent } from '../payment-add/payment-add.component';
 import { AccountRechargeComponent } from '../recharge/recharge.component';
 import { AccountRefundComponent } from '../refund/refund.component';
-import { Component, computed, HostListener, inject, input, OnInit, signal, ViewChild } from '@angular/core';
+import { Component, computed, HostListener, inject, input, OnInit, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
 import { TranslatePipe } from '../../../shared/pipes/translate.pipe';
@@ -216,13 +216,17 @@ export class PaymentLayoutComponent implements OnInit {
     return apiErrorMessage(error, this.translationService, {}, fallbackKey);
   });
 
-  @ViewChild(AccountRechargeComponent) private recharge?: AccountRechargeComponent;
-  @ViewChild(AccountRefundComponent) private refund?: AccountRefundComponent;
+  private readonly recharge = viewChild(AccountRechargeComponent);
+  private readonly refund = viewChild(AccountRefundComponent);
   private cardMenuTrigger?: HTMLElement;
   readonly updating = signal(false);
   busy(): boolean {
     return (
-      this.updating() || !!this.cardToDelete() || !!this.recharge?.saving() || !!this.refund?.requesting() || !!this.refund?.refundQuote()
+      this.updating() ||
+      !!this.cardToDelete() ||
+      !!this.recharge()?.saving() ||
+      !!this.refund()?.requesting() ||
+      !!this.refund()?.refundQuote()
     );
   }
   readonly embedded = input(false);
